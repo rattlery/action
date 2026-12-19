@@ -1,0 +1,17 @@
+name: Bug report
+description: Something in the action does not work.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected and what you got. Link the failing run if it is public.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Action and rtly versions
+    validations:
+      required: true
