@@ -24,12 +24,12 @@ steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with:
       persist-credentials: false
-  - uses: rattlery/action@5a70e5d48e4a54415331b79cd658616b1edd0e7e # v0.1.0
+  - uses: rattlery/action@c918dc87d834fcdd3aa99305b6d915c9805d8076 # v0.1.1
     with:
       publish: true
 ```
 
-Pin to the full SHA, as above. The tag form `rattlery/action@v0.1.0` works too, but a tag can move.
+Pin to the full SHA, as above. The tag form `rattlery/action@v0.1.1` works too, but a tag can move.
 
 Inputs are `version` (the rtly release to install), `publish` (`true` to publish) and `path` (the package folder).
 
