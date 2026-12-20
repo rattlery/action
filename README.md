@@ -32,7 +32,7 @@ Publishing needs `id-token: write` on the job.
 Without it the workflow cannot get an OIDC token and `rtly publish` fails.
 Installing alone needs nothing beyond `contents: read`.
 
-The install checks the SHA-256 of the download against the release's checksums before it runs anything.
+The install downloads the rtly release archive for the runner and checks its SHA-256 against the release's checksums.txt before it unpacks anything.
 Building and publishing need an x86-64 Linux runner.
 
 ## Licence
