@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
       # install the Rattle toolchain here, so that antt is on PATH
-      - uses: rattlery/action@7cacfbd8cffea135ab500066a3b0d8031b29d70f # main
+      - uses: rattlery/action@5a70e5d48e4a54415331b79cd658616b1edd0e7e # v0.1.0
         with:
           publish: true
 ```
