@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   gate:
-    name: Gate
+    name: gate
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -24,3 +24,27 @@ jobs:
         with:
           enable-cache: false
       - run: make gate
+  action:
+    name: action
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look for an rtly release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api repos/rattlery/rtly/releases/latest --silent; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run the action
+        if: steps.release.outputs.found == 'true'
+        uses: ./ # zizmor: ignore[self-repository] the dedicated syntax is not accepted by actionlint
+        with:
+          publish: false
