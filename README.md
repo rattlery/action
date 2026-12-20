@@ -14,10 +14,13 @@ steps:
   - uses: actions/checkout@<full SHA>
     with:
       persist-credentials: false
-  - uses: rattlery/action@v1
+  - uses: rattlery/action@<40-character commit SHA> # pin by full SHA
     with:
       publish: true
+      path: packages/my-package
 ```
+
+Pin the action to a full commit SHA, as above, so the reference cannot move.
 
 ## Inputs
 
@@ -25,6 +28,7 @@ steps:
 | --- | --- | --- |
 | `version` | `latest` | rtly version to install, for example `1.0.0` |
 | `publish` | `false` | Run `rtly publish` after installing |
+| `path` | `.` | Directory of the package to publish |
 
 ## Permissions
 

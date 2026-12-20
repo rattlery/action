@@ -8,6 +8,9 @@ inputs:
   publish:
     description: Run rtly publish after installing. Needs id-token write permission.
     default: "false"
+  path:
+    description: Directory of the package to publish.
+    default: .
 runs:
   using: composite
   steps:
@@ -25,4 +28,6 @@ runs:
     - name: Publish
       if: inputs.publish == 'true'
       shell: bash
-      run: rtly publish
+      env:
+        PACKAGE_PATH: ${{ inputs.path }}
+      run: rtly publish --yes "$PACKAGE_PATH"
