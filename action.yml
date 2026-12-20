@@ -1,6 +1,9 @@
 name: Rattlery
 description: Install rtly and optionally publish a Rattle package to Rattlery with the workflow's OIDC identity.
 author: The Rattlery Authors
+branding:
+  icon: package
+  color: green
 inputs:
   version:
     description: rtly version to install, with or without the leading v, or latest.
