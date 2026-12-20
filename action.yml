@@ -1,0 +1,33 @@
+name: Rattlery
+description: Install rtly and optionally publish a Rattle package to Rattlery with the workflow's OIDC identity.
+author: The Rattlery Authors
+inputs:
+  version:
+    description: rtly version to install, without the leading v, or latest.
+    default: latest
+  publish:
+    description: Run rtly publish after installing. Needs id-token write permission.
+    default: "false"
+  path:
+    description: Directory of the package to publish.
+    default: .
+runs:
+  using: composite
+  steps:
+    - name: Install rtly
+      shell: bash
+      env:
+        RTLY_VERSION: ${{ inputs.version }}
+        RTLY_INSTALL: ${{ runner.temp }}/rtly-bin
+      # The path written to GITHUB_PATH is the fixed runner temp dir, no input reaches it.
+      run: | # zizmor: ignore[github-env]
+        set -euo pipefail
+        curl -fsSL https://rattlery.com/install.sh -o "$RUNNER_TEMP/install-rtly.sh"
+        sh "$RUNNER_TEMP/install-rtly.sh"
+        echo "$RTLY_INSTALL" >> "$GITHUB_PATH"
+    - name: Publish
+      if: inputs.publish == 'true'
+      shell: bash
+      env:
+        PACKAGE_PATH: ${{ inputs.path }}
+      run: rtly publish --yes "$PACKAGE_PATH"
