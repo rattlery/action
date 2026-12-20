@@ -10,7 +10,7 @@
   <a href="https://github.com/rattlery/action/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/rattlery/action/ci.yml?branch=main&style=flat&label=CI"></a>
   <a href="https://github.com/rattlery/action/releases"><img alt="Release" src="https://img.shields.io/github/v/tag/rattlery/action?style=flat&label=release"></a>
   <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/badge/licence-Apache--2.0-blue?style=flat"></a>
-  <a href="https://rattlery.com"><img alt="rattlery.com" src="https://img.shields.io/badge/rattlery.com-open-15231D?style=flat"></a>
+  <a href="https://rattlery.dev"><img alt="rattlery.dev" src="https://img.shields.io/badge/rattlery.dev-open-15231D?style=flat"></a>
 </p>
 
 The action installs [rtly](https://github.com/rattlery/rtly) and publishes your package with the workflow's own OIDC identity. No token or key is stored. Publishing needs an x86-64 Linux runner with the Rattle toolchain on PATH.
@@ -33,6 +33,6 @@ Pin to the full SHA, as above. The tag form `rattlery/action@v0.1.0` works too, 
 
 Inputs are `version` (the rtly release to install), `publish` (`true` to publish) and `path` (the package folder).
 
-[Docs](https://rattlery.com/install) · [Why Rattlery](https://rattlery.com/why) · [Security policy](.github/SECURITY.md)
+[Docs](https://rattlery.dev/install) · [Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
 
 Licensed under Apache-2.0.

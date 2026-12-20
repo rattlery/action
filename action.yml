@@ -22,7 +22,7 @@ runs:
       # The path written to GITHUB_PATH is the fixed runner temp dir, no input reaches it.
       run: | # zizmor: ignore[github-env]
         set -euo pipefail
-        curl -fsSL https://rattlery.com/install.sh -o "$RUNNER_TEMP/install-rtly.sh"
+        curl -fsSL https://rattlery.dev/install.sh -o "$RUNNER_TEMP/install-rtly.sh"
         sh "$RUNNER_TEMP/install-rtly.sh"
         echo "$RTLY_INSTALL" >> "$GITHUB_PATH"
     - name: Publish
