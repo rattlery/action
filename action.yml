@@ -1,47 +1,27 @@
-name: Publish to Rattlery
-description: Publish a Rattle package to Rattlery with the workflow's OIDC identity.
+name: Rattlery
+description: Install rtly and optionally publish a Rattle package to Rattlery with the workflow's OIDC identity.
 author: The Rattlery Authors
 inputs:
-  path:
-    description: Directory of the package to publish.
-    default: .
-  rtly-version:
-    description: Version of rtly to install, without the leading v, for example 1.2.3.
-    required: true
-outputs:
-  name:
-    description: Name of the published package.
-    value: ${{ steps.publish.outputs.name }}
   version:
-    description: Version of the published package.
-    value: ${{ steps.publish.outputs.version }}
-  hash:
-    description: Content hash of the published package.
-    value: ${{ steps.publish.outputs.hash }}
+    description: rtly version to install, without the leading v, or latest.
+    default: latest
+  publish:
+    description: Run rtly publish after installing. Needs id-token write permission.
+    default: "false"
 runs:
   using: composite
   steps:
     - name: Install rtly
       shell: bash
       env:
-        RTLY_VERSION: ${{ inputs.rtly-version }}
+        RTLY_VERSION: ${{ inputs.version }}
+        RTLY_INSTALL: ${{ runner.temp }}/rtly-bin
       run: |
         set -euo pipefail
-        [[ "$RTLY_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "rtly-version must look like 1.2.3" >&2; exit 1; }
-        asset="rtly_${RTLY_VERSION}_linux_amd64.tar.gz"
-        base="https://github.com/rattlery/rtly/releases/download/v${RTLY_VERSION}"
-        dir="${RUNNER_TEMP}/rtly"
-        mkdir -p "$dir"
-        curl --fail --silent --show-error --location --output "$dir/$asset" "$base/$asset"
-        curl --fail --silent --show-error --location --output "$dir/checksums.txt" "$base/checksums.txt"
-        curl --fail --silent --show-error --location --output "$dir/checksums.txt.sig" "$base/checksums.txt.sig"
-        (cd "$dir" && grep -F " $asset" checksums.txt | sha256sum --check --strict -)
-        tar --extract --gzip --file "$dir/$asset" --directory "$dir" rtly
-        "$dir/rtly" verify-release --checksums "$dir/checksums.txt" --signature "$dir/checksums.txt.sig"
+        curl -fsSL https://rattlery.com/install.sh -o "$RUNNER_TEMP/install-rtly.sh"
+        sh "$RUNNER_TEMP/install-rtly.sh"
+        echo "$RTLY_INSTALL" >> "$GITHUB_PATH"
     - name: Publish
-      id: publish
+      if: inputs.publish == 'true'
       shell: bash
-      env:
-        PACKAGE_PATH: ${{ inputs.path }}
-      run: |
-        "$RUNNER_TEMP/rtly/rtly" publish --path "$PACKAGE_PATH" --github-output "$GITHUB_OUTPUT"
+      run: rtly publish
