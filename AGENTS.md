@@ -11,7 +11,6 @@ The GitHub Action that publishes a Rattle package from CI without a secret. A co
 ## Commands
 
 - make gate: actionlint, zizmor --pedantic, yamllint, markdownlint and typos.
-- `make hooks TERMS=PATH`: install the git hooks.
 
 ## Hard rules
 
