@@ -16,7 +16,8 @@ runs:
       env:
         RTLY_VERSION: ${{ inputs.version }}
         RTLY_INSTALL: ${{ runner.temp }}/rtly-bin
-      run: |
+      # The path written to GITHUB_PATH is the fixed runner temp dir, no input reaches it.
+      run: | # zizmor: ignore[github-env]
         set -euo pipefail
         curl -fsSL https://rattlery.com/install.sh -o "$RUNNER_TEMP/install-rtly.sh"
         sh "$RUNNER_TEMP/install-rtly.sh"
