@@ -3,8 +3,8 @@ description: Install rtly and optionally publish a Rattle package to Rattlery wi
 author: The Rattlery Authors
 inputs:
   version:
-    description: rtly version to install, without the leading v, or latest.
-    default: latest
+    description: rtly version to install, with or without the leading v, or latest.
+    default: v0.1.1
   publish:
     description: Run rtly publish after installing. Needs id-token write permission.
     default: "false"
