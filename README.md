@@ -4,7 +4,7 @@
   action
 </h1>
 
-<p align="center">Publish Rattle packages to Rattlery from GitHub Actions, with no secret.</p>
+<p align="center">Publish Rattle packages to Rattlery from GitHub Actions with the workflow's own identity.</p>
 
 <p align="center">
   <a href="https://github.com/rattlery/action/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/rattlery/action/ci.yml?branch=main&style=flat&label=CI"></a>
@@ -13,7 +13,7 @@
   <a href="https://rattlery.dev"><img alt="rattlery.dev" src="https://img.shields.io/badge/rattlery.dev-open-15231D?style=flat"></a>
 </p>
 
-The action installs [rtly](https://github.com/rattlery/rtly) and publishes your package with the workflow's own OIDC identity. No token or key is stored. Publishing needs an x86-64 Linux runner with the Rattle toolchain on PATH.
+The action installs [rtly](https://github.com/rattlery/rtly) and publishes your package with the workflow's own OIDC identity, so there is no token or key to store. Publishing needs an x86-64 Linux runner with the Rattle toolchain on PATH.
 
 ```yaml
 permissions:
