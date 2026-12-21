@@ -14,6 +14,21 @@ inputs:
   path:
     description: Directory of the package to publish.
     default: .
+  archive:
+    description: Prebuilt archive to publish instead of a directory. Needs name, package-version and signature.
+    default: ""
+  name:
+    description: Package name for archive.
+    default: ""
+  package-version:
+    description: Package version for archive. The version input already selects the rtly release.
+    default: ""
+  signature:
+    description: Path to the owner signature made offline with rtly sign, for archive.
+    default: ""
+  claims:
+    description: Optional path to a claims file for archive.
+    default: ""
 runs:
   using: composite
   steps:
@@ -46,8 +61,14 @@ runs:
         tar -xzf "$work/$file" -C "$RTLY_INSTALL" rtly
         echo "$RTLY_INSTALL" >> "$GITHUB_PATH"
     - name: Publish
-      if: inputs.publish == 'true'
+      if: inputs.publish == 'true' || inputs.archive != ''
       shell: bash
       env:
         PACKAGE_PATH: ${{ inputs.path }}
-      run: rtly publish --yes "$PACKAGE_PATH"
+        ARCHIVE: ${{ inputs.archive }}
+        NAME: ${{ inputs.name }}
+        VERSION: ${{ inputs.package-version }}
+        SIGNATURE: ${{ inputs.signature }}
+        CLAIMS: ${{ inputs.claims }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: bash "$ACTION_PATH/scripts/publish.sh"

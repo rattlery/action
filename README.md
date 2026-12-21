@@ -47,6 +47,27 @@ To install rtly without publishing, leave `publish` out. The later steps can the
 
 Inputs are `version` (the rtly release to install), `publish` (`true` to publish) and `path` (the package folder).
 
+| Input | Meaning |
+| --- | --- |
+| `archive` | A prebuilt archive to publish instead of a folder. Publishes even when `publish` is false. |
+| `name` | Package name. Required with `archive`. |
+| `package-version` | Package version. Required with `archive`. (`version` selects the rtly release.) |
+| `signature` | Owner signature file made offline with `rtly sign`. Required with `archive`. |
+| `claims` | Optional claims file. |
+
+To publish an archive you built and signed offline, the workflow still logs in with its own OIDC identity:
+
+```yaml
+  - uses: rattlery/action@v0.1.6
+    with:
+      archive: dist/pkg.tar.gz
+      name: your-scope/your-package
+      package-version: 1.2.0
+      signature: dist/pkg.sig
+```
+
+The archive inputs need an rtly release that has `rtly publish --archive`. Set `version` to one.
+
 [Docs](https://rattlery.dev/install) · [Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
 
 Licensed under Apache-2.0.
