@@ -29,7 +29,13 @@ steps:
       publish: true
 ```
 
-For the strongest guarantee, pin the full commit SHA of the tag instead, since a tag can move.
+For the strongest guarantee, pin the full commit SHA of the tag instead, since a tag can move:
+
+```yaml
+  - uses: rattlery/action@92dbd4c1f3eafdaebeb1967affc4e971800e76c7 # v0.1.6
+    with:
+      publish: true
+```
 
 Once published, users install your package with:
 
