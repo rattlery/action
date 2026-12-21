@@ -1,0 +1,5 @@
+{
+  "projectTitle": "rattlery/action, the GitHub Action for rtly, the Rattle package manager",
+  "description": "GitHub Action that installs rtly, the package manager for Rattle like pip, uv or cargo, and publishes Rattle packages to the Rattlery registry from CI with the workflow's own OIDC identity, no token or key to store.",
+  "excludeFolders": [".github"]
+}
