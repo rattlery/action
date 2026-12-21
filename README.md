@@ -4,7 +4,7 @@
   action
 </h1>
 
-<p align="center">Publish Rattle packages to Rattlery from GitHub Actions with the workflow's own identity.</p>
+<p align="center">The GitHub Action for Rattle's package manager, rtly. Install it and publish Rattle packages to the Rattlery registry from CI with no token or key to store.</p>
 
 <p align="center">
   <a href="https://github.com/rattlery/action/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/rattlery/action/ci.yml?branch=main&style=flat&label=CI"></a>
@@ -13,7 +13,7 @@
   <a href="https://rattlery.dev"><img alt="rattlery.dev" src="https://img.shields.io/badge/rattlery.dev-open-15231D?style=flat"></a>
 </p>
 
-The action installs [rtly](https://github.com/rattlery/rtly) and publishes your package with the workflow's own OIDC identity, so there is no token or key to store. Publishing needs an x86-64 Linux runner with the Rattle toolchain on PATH.
+[rtly](https://github.com/rattlery/rtly) is the package manager for [Rattle](https://github.com/anthropics/rattle), like pip, uv or cargo, and [Rattlery](https://rattlery.dev) is its registry. This action installs rtly in your workflow and publishes your package with the workflow's own OIDC identity, so there is no token or key to store. Anyone can then add it with `rtly add`. Publishing needs an x86-64 Linux runner with the Rattle toolchain on PATH.
 
 ```yaml
 permissions:
@@ -30,6 +30,14 @@ steps:
 ```
 
 For the strongest guarantee, pin the full commit SHA of the tag instead, since a tag can move.
+
+Once published, users install your package with:
+
+```sh
+rtly add your-scope/your-package
+```
+
+To install rtly without publishing, leave `publish` out. The later steps can then run `rtly add`, `rtly verify` and `rtly update`.
 
 Inputs are `version` (the rtly release to install), `publish` (`true` to publish) and `path` (the package folder).
 
