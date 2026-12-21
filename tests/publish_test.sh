@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/bin"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*"\n' > "$tmp/bin/rtly"
+chmod +x "$tmp/bin/rtly"
+export PATH="$tmp/bin:$PATH"
+touch "$tmp/a.tgz" "$tmp/a.sig" "$tmp/a.claims"
+
+fail=0
+check() {
+  local want=$1 got=$2 label=$3
+  if [ "$want" != "$got" ]; then
+    echo "FAIL $label: want [$want] got [$got]" >&2
+    fail=1
+  fi
+}
+run() { env -i PATH="$PATH" "$@" bash "$here/scripts/publish.sh" 2>&1 || true; }
+
+check "publish --yes ." "$(run PACKAGE_PATH=.)" default-dot
+check "publish --yes pkg dir" "$(run "PACKAGE_PATH=pkg dir")" default-path
+check "publish --yes --archive $tmp/a.tgz --signature $tmp/a.sig" \
+  "$(run "ARCHIVE=$tmp/a.tgz" "SIGNATURE=$tmp/a.sig")" archive
+check "publish --yes --archive $tmp/a.tgz --signature $tmp/a.sig --claims $tmp/a.claims" \
+  "$(run "ARCHIVE=$tmp/a.tgz" "SIGNATURE=$tmp/a.sig" "CLAIMS=$tmp/a.claims")" archive-claims
+touch "$tmp/a b;id.tgz"
+check "publish --yes --archive $tmp/a b;id.tgz --signature $tmp/a.sig" \
+  "$(run "ARCHIVE=$tmp/a b;id.tgz" "SIGNATURE=$tmp/a.sig")" no-injection
+check "archive needs the signature input" "$(run "ARCHIVE=$tmp/a.tgz")" missing-signature
+check "archive file not found: $tmp/none" \
+  "$(run "ARCHIVE=$tmp/none" "SIGNATURE=$tmp/a.sig")" missing-archive
+check "signature file not found: $tmp/none" \
+  "$(run "ARCHIVE=$tmp/a.tgz" "SIGNATURE=$tmp/none")" missing-sig-file
+check "claims file not found: $tmp/none" \
+  "$(run "ARCHIVE=$tmp/a.tgz" "SIGNATURE=$tmp/a.sig" "CLAIMS=$tmp/none")" missing-claims-file
+
+exit $fail

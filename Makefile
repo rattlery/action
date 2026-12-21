@@ -6,3 +6,4 @@ gate:
 	uvx yamllint@1.38.0 --strict --config-file .config/yamllint.yml .
 	npx --yes markdownlint-cli2@0.23.3 --config .config/markdownlint.jsonc "**/*.md" "#node_modules"
 	uvx typos@1.50.3 --config .config/typos.toml
+	bash tests/publish_test.sh
