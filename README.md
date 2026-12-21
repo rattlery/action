@@ -50,8 +50,6 @@ Inputs are `version` (the rtly release to install), `publish` (`true` to publish
 | Input | Meaning |
 | --- | --- |
 | `archive` | A prebuilt archive to publish instead of a folder. Publishes even when `publish` is false. |
-| `name` | Package name. Required with `archive`. |
-| `package-version` | Package version. Required with `archive`. (`version` selects the rtly release.) |
 | `signature` | Owner signature file made offline with `rtly sign`. Required with `archive`. |
 | `claims` | Optional claims file. |
 
@@ -61,8 +59,6 @@ To publish an archive you built and signed offline, the workflow still logs in w
   - uses: rattlery/action@v0.1.6
     with:
       archive: dist/pkg.tar.gz
-      name: your-scope/your-package
-      package-version: 1.2.0
       signature: dist/pkg.sig
 ```
 

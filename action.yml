@@ -15,13 +15,7 @@ inputs:
     description: Directory of the package to publish.
     default: .
   archive:
-    description: Prebuilt archive to publish instead of a directory. Needs name, package-version and signature.
-    default: ""
-  name:
-    description: Package name for archive.
-    default: ""
-  package-version:
-    description: Package version for archive. The version input already selects the rtly release.
+    description: Prebuilt archive to publish instead of a directory. Needs signature.
     default: ""
   signature:
     description: Path to the owner signature made offline with rtly sign, for archive.
@@ -66,8 +60,6 @@ runs:
       env:
         PACKAGE_PATH: ${{ inputs.path }}
         ARCHIVE: ${{ inputs.archive }}
-        NAME: ${{ inputs.name }}
-        VERSION: ${{ inputs.package-version }}
         SIGNATURE: ${{ inputs.signature }}
         CLAIMS: ${{ inputs.claims }}
         ACTION_PATH: ${{ github.action_path }}

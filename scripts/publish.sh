@@ -5,12 +5,10 @@ if [ -z "${ARCHIVE:-}" ]; then
   exec rtly publish --yes "${PACKAGE_PATH:-.}"
 fi
 
-for var in NAME VERSION SIGNATURE; do
-  if [ -z "${!var:-}" ]; then
-    echo "archive needs the name, version and signature inputs: ${var,,} is empty" >&2
-    exit 1
-  fi
-done
+if [ -z "${SIGNATURE:-}" ]; then
+  echo "archive needs the signature input" >&2
+  exit 1
+fi
 for var in ARCHIVE SIGNATURE CLAIMS; do
   if [ -n "${!var:-}" ] && [ ! -e "${!var}" ]; then
     echo "${var,,} file not found: ${!var}" >&2
@@ -18,7 +16,7 @@ for var in ARCHIVE SIGNATURE CLAIMS; do
   fi
 done
 
-args=(publish --yes --archive "$ARCHIVE" --name "$NAME" --version "$VERSION" --signature "$SIGNATURE")
+args=(publish --yes --archive "$ARCHIVE" --signature "$SIGNATURE")
 if [ -n "${CLAIMS:-}" ]; then
   args+=(--claims "$CLAIMS")
 fi

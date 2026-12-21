@@ -22,23 +22,19 @@ run() { env -i PATH="$PATH" "$@" bash "$here/scripts/publish.sh" 2>&1 || true; }
 
 check "publish --yes ." "$(run PACKAGE_PATH=.)" default-dot
 check "publish --yes pkg dir" "$(run "PACKAGE_PATH=pkg dir")" default-path
-check "publish --yes --archive $tmp/a.tgz --name n --version 1.0.0 --signature $tmp/a.sig" \
-  "$(run "ARCHIVE=$tmp/a.tgz" NAME=n VERSION=1.0.0 "SIGNATURE=$tmp/a.sig")" archive
-check "publish --yes --archive $tmp/a.tgz --name n --version 1.0.0 --signature $tmp/a.sig --claims $tmp/a.claims" \
-  "$(run "ARCHIVE=$tmp/a.tgz" NAME=n VERSION=1.0.0 "SIGNATURE=$tmp/a.sig" "CLAIMS=$tmp/a.claims")" archive-claims
-check "publish --yes --archive $tmp/a.tgz --name n; id --version 1.0.0 --signature $tmp/a.sig" \
-  "$(run "ARCHIVE=$tmp/a.tgz" "NAME=n; id" VERSION=1.0.0 "SIGNATURE=$tmp/a.sig")" no-injection
-check "archive needs the name, version and signature inputs: name is empty" \
-  "$(run "ARCHIVE=$tmp/a.tgz" VERSION=1 "SIGNATURE=$tmp/a.sig")" missing-name
-check "archive needs the name, version and signature inputs: version is empty" \
-  "$(run "ARCHIVE=$tmp/a.tgz" NAME=n "SIGNATURE=$tmp/a.sig")" missing-version
-check "archive needs the name, version and signature inputs: signature is empty" \
-  "$(run "ARCHIVE=$tmp/a.tgz" NAME=n VERSION=1)" missing-signature
+check "publish --yes --archive $tmp/a.tgz --signature $tmp/a.sig" \
+  "$(run "ARCHIVE=$tmp/a.tgz" "SIGNATURE=$tmp/a.sig")" archive
+check "publish --yes --archive $tmp/a.tgz --signature $tmp/a.sig --claims $tmp/a.claims" \
+  "$(run "ARCHIVE=$tmp/a.tgz" "SIGNATURE=$tmp/a.sig" "CLAIMS=$tmp/a.claims")" archive-claims
+touch "$tmp/a b;id.tgz"
+check "publish --yes --archive $tmp/a b;id.tgz --signature $tmp/a.sig" \
+  "$(run "ARCHIVE=$tmp/a b;id.tgz" "SIGNATURE=$tmp/a.sig")" no-injection
+check "archive needs the signature input" "$(run "ARCHIVE=$tmp/a.tgz")" missing-signature
 check "archive file not found: $tmp/none" \
-  "$(run "ARCHIVE=$tmp/none" NAME=n VERSION=1 "SIGNATURE=$tmp/a.sig")" missing-archive
+  "$(run "ARCHIVE=$tmp/none" "SIGNATURE=$tmp/a.sig")" missing-archive
 check "signature file not found: $tmp/none" \
-  "$(run "ARCHIVE=$tmp/a.tgz" NAME=n VERSION=1 "SIGNATURE=$tmp/none")" missing-sig-file
+  "$(run "ARCHIVE=$tmp/a.tgz" "SIGNATURE=$tmp/none")" missing-sig-file
 check "claims file not found: $tmp/none" \
-  "$(run "ARCHIVE=$tmp/a.tgz" NAME=n VERSION=1 "SIGNATURE=$tmp/a.sig" "CLAIMS=$tmp/none")" missing-claims-file
+  "$(run "ARCHIVE=$tmp/a.tgz" "SIGNATURE=$tmp/a.sig" "CLAIMS=$tmp/none")" missing-claims-file
 
 exit $fail
