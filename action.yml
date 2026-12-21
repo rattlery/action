@@ -22,11 +22,28 @@ runs:
       env:
         RTLY_VERSION: ${{ inputs.version }}
         RTLY_INSTALL: ${{ runner.temp }}/rtly-bin
+        GH_TOKEN: ${{ github.token }}
       # The path written to GITHUB_PATH is the fixed runner temp dir, no input reaches it.
       run: | # zizmor: ignore[github-env]
         set -euo pipefail
-        curl -fsSL https://rattlery.dev/install.sh -o "$RUNNER_TEMP/install-rtly.sh"
-        sh "$RUNNER_TEMP/install-rtly.sh"
+        case "$RTLY_VERSION" in
+          latest) url=https://github.com/rattlery/rtly/releases/latest/download ;;
+          *) url="https://github.com/rattlery/rtly/releases/download/v${RTLY_VERSION#v}" ;;
+        esac
+        os=$(uname -s | tr '[:upper:]' '[:lower:]')
+        case "$(uname -m)" in
+          x86_64) arch=amd64 ;;
+          aarch64 | arm64) arch=arm64 ;;
+          *) echo "unsupported architecture" >&2; exit 1 ;;
+        esac
+        file="rtly_${os}_${arch}.tar.gz"
+        work="$RUNNER_TEMP/rtly-download"
+        mkdir -p "$work" "$RTLY_INSTALL"
+        curl -fsSL --proto '=https' --tlsv1.2 -o "$work/checksums.txt" "$url/checksums.txt"
+        curl -fsSL --proto '=https' --tlsv1.2 -o "$work/$file" "$url/$file"
+        gh attestation verify "$work/checksums.txt" --repo rattlery/rtly
+        (cd "$work" && grep -F " $file" checksums.txt | sha256sum --check --strict -)
+        tar -xzf "$work/$file" -C "$RTLY_INSTALL" rtly
         echo "$RTLY_INSTALL" >> "$GITHUB_PATH"
     - name: Publish
       if: inputs.publish == 'true'

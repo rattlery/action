@@ -1,6 +1,6 @@
 # action
 
-The GitHub Action that publishes a Rattle package from CI without a secret. A composite action: it installs rtly with the hub's install.sh, which checks the release archive against checksums.txt, and optionally runs `rtly publish`.
+The GitHub Action that publishes a Rattle package from CI without a secret. A composite action: it downloads rtly from its GitHub release, verifies checksums.txt with its build attestation and the archive against checksums.txt, and optionally runs `rtly publish`.
 
 ## Where things are
 
