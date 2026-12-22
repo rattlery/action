@@ -36,8 +36,15 @@ runs:
       run: | # zizmor: ignore[github-env]
         set -euo pipefail
         case "$RTLY_VERSION" in
-          latest) url=https://github.com/rattlery/rtly/releases/latest/download ;;
-          *) url="https://github.com/rattlery/rtly/releases/download/v${RTLY_VERSION#v}" ;;
+          latest)
+            url=https://github.com/rattlery/rtly/releases/latest/download
+            source=()
+            ;;
+          *)
+            tag="v${RTLY_VERSION#v}"
+            url="https://github.com/rattlery/rtly/releases/download/$tag"
+            source=(--source-ref "refs/tags/$tag")
+            ;;
         esac
         os=$(uname -s | tr '[:upper:]' '[:lower:]')
         case "$(uname -m)" in
@@ -50,7 +57,8 @@ runs:
         mkdir -p "$work" "$RTLY_INSTALL"
         curl -fsSL --proto '=https' --tlsv1.2 -o "$work/checksums.txt" "$url/checksums.txt"
         curl -fsSL --proto '=https' --tlsv1.2 -o "$work/$file" "$url/$file"
-        gh attestation verify "$work/checksums.txt" --repo rattlery/rtly
+        gh attestation verify "$work/checksums.txt" --repo rattlery/rtly \
+          --signer-workflow rattlery/rtly/.github/workflows/release.yml ${source[@]+"${source[@]}"}
         (cd "$work" && grep -F " $file" checksums.txt | sha256sum --check --strict -)
         tar -xzf "$work/$file" -C "$RTLY_INSTALL" rtly
         echo "$RTLY_INSTALL" >> "$GITHUB_PATH"
