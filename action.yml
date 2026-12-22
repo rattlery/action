@@ -1,5 +1,5 @@
 name: Rattlery
-description: Install rtly and optionally publish a Rattle package to Rattlery with the workflow's OIDC identity.
+description: Install rtly, then prove a Rattle package or publish it to Rattlery with the workflow's OIDC identity.
 author: The Rattlery Authors
 branding:
   icon: package
@@ -7,13 +7,19 @@ branding:
 inputs:
   version:
     description: rtly version to install, with or without the leading v, or latest.
-    default: v0.9.1
+    default: v0.9.2
   publish:
     description: Run rtly publish after installing. Needs id-token write permission.
     default: "false"
   path:
-    description: Directory of the package to publish.
+    description: Directory of the package to prove or publish.
     default: .
+  prove:
+    description: Build and prove the package without publishing. Needs no id-token permission.
+    default: "false"
+  min-proved:
+    description: With prove, fail when fewer properties than this are proved.
+    default: ""
   archive:
     description: Prebuilt archive to publish instead of a directory.
     default: ""
@@ -62,6 +68,31 @@ runs:
         (cd "$work" && grep -F " $file" checksums.txt | sha256sum --check --strict -)
         tar -xzf "$work/$file" -C "$RTLY_INSTALL" rtly
         echo "$RTLY_INSTALL" >> "$GITHUB_PATH"
+    - name: Install the toolchain
+      id: toolchain
+      if: inputs.prove == 'true'
+      shell: bash
+      env:
+        PACKAGE_PATH: ${{ inputs.path }}
+        ACTION_PATH: ${{ github.action_path }}
+      # The path written to GITHUB_PATH is rtly's own folder, no input reaches it.
+      run: bash "$ACTION_PATH/scripts/toolchain.sh" # zizmor: ignore[github-env]
+    - name: Cache the Bazel output
+      if: inputs.prove == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/rtly-bazel
+        key: rtly-bazel-${{ runner.os }}-${{ steps.toolchain.outputs.id }}-${{ github.sha }}
+        restore-keys: rtly-bazel-${{ runner.os }}-${{ steps.toolchain.outputs.id }}-
+    - name: Prove
+      if: inputs.prove == 'true'
+      shell: bash
+      env:
+        PACKAGE_PATH: ${{ inputs.path }}
+        MIN_PROVED: ${{ inputs.min-proved }}
+        RATTLE_WORKSPACE: ${{ steps.toolchain.outputs.workspace }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: bash "$ACTION_PATH/scripts/prove.sh"
     - name: Publish
       if: inputs.publish == 'true' || inputs.archive != ''
       shell: bash
