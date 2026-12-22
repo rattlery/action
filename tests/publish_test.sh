@@ -29,7 +29,9 @@ check "publish --yes --archive $tmp/a.tgz --signature $tmp/a.sig --claims $tmp/a
 touch "$tmp/a b;id.tgz"
 check "publish --yes --archive $tmp/a b;id.tgz --signature $tmp/a.sig" \
   "$(run "ARCHIVE=$tmp/a b;id.tgz" "SIGNATURE=$tmp/a.sig")" no-injection
-check "archive needs the signature input" "$(run "ARCHIVE=$tmp/a.tgz")" missing-signature
+check "publish --yes --archive $tmp/a.tgz" "$(run "ARCHIVE=$tmp/a.tgz")" unsigned-archive
+check "publish --yes --archive $tmp/a.tgz --claims $tmp/a.claims" \
+  "$(run "ARCHIVE=$tmp/a.tgz" "CLAIMS=$tmp/a.claims")" unsigned-archive-claims
 check "archive file not found: $tmp/none" \
   "$(run "ARCHIVE=$tmp/none" "SIGNATURE=$tmp/a.sig")" missing-archive
 check "signature file not found: $tmp/none" \
