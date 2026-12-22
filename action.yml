@@ -15,10 +15,10 @@ inputs:
     description: Directory of the package to publish.
     default: .
   archive:
-    description: Prebuilt archive to publish instead of a directory. Needs signature.
+    description: Prebuilt archive to publish instead of a directory.
     default: ""
   signature:
-    description: Path to the owner signature made offline with rtly sign, for archive.
+    description: Optional path to the owner signature made offline with rtly sign, for archive.
     default: ""
   claims:
     description: Optional path to a claims file for archive.
