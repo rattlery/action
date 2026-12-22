@@ -24,7 +24,7 @@ steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with:
       persist-credentials: false
-  - uses: rattlery/action@v0.2.1
+  - uses: rattlery/action@v0.2.2
     with:
       publish: true
 ```
@@ -32,7 +32,7 @@ steps:
 For the strongest guarantee, pin the full commit SHA of the tag instead, since a tag can move:
 
 ```yaml
-  - uses: rattlery/action@12b031c77f68ba4981cf6b90f1a423473e844908 # v0.2.1
+  - uses: rattlery/action@e01534c26fb705df985b062d651a2da6fdde45ff # v0.2.2
     with:
       publish: true
 ```
@@ -56,7 +56,7 @@ Inputs are `version` (the rtly release to install), `publish` (`true` to publish
 To publish an archive you built and signed offline, the workflow still logs in with its own OIDC identity:
 
 ```yaml
-  - uses: rattlery/action@v0.2.1
+  - uses: rattlery/action@v0.2.2
     with:
       archive: dist/pkg.tar.gz
       signature: dist/pkg.sig
