@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+min=${MIN_PROVED:-0}
+if ! [[ $min =~ ^[0-9]+$ ]]; then
+  echo "min-proved must be a whole number: $min" >&2
+  exit 1
+fi
+
+dir=$(cd "${PACKAGE_PATH:-.}" && pwd)
+root=$dir
+while [ ! -f "$root/MODULE.bazel" ] && [ "$root" != "$(dirname "$root")" ]; do
+  root=$(dirname "$root")
+done
+
+if [ -f "$root/MODULE.bazel" ]; then
+  if [ -z "${RATTLE_WORKSPACE:-}" ]; then
+    echo "this toolchain has no Bazel workspace: use 0.1.1 or newer" >&2
+    exit 1
+  fi
+  cp "$root/MODULE.bazel" "$RUNNER_TEMP/MODULE.bazel.orig"
+  trap 'cp "$RUNNER_TEMP/MODULE.bazel.orig" "$root/MODULE.bazel"' EXIT
+  awk '
+    /^(local_path|git|archive)_override\(/ { inside = 1; block = "" }
+    inside {
+      block = block $0 "\n"
+      if ($0 ~ /\)/) {
+        inside = 0
+        if (block !~ /module_name *= *"rattle"/) printf "%s", block
+      }
+      next
+    }
+    { print }
+  ' "$RUNNER_TEMP/MODULE.bazel.orig" >"$root/MODULE.bazel"
+  # rtly joins this path onto the workspace folder, so it has to be relative.
+  printf '\nlocal_path_override(module_name = "rattle", path = "%s")\n' \
+    "$(realpath --relative-to="$root" "$RATTLE_WORKSPACE")" >>"$root/MODULE.bazel"
+  if [ ! -f "$root/.bazelversion" ] && [ -f "$RATTLE_WORKSPACE/.bazelversion" ]; then
+    USE_BAZEL_VERSION=$(<"$RATTLE_WORKSPACE/.bazelversion")
+    export USE_BAZEL_VERSION
+  fi
+fi
+
+# rtly can ignore every rc file, so the cache flags go on Bazel's command line.
+if real=$(command -v bazel); then
+  mkdir -p "$RUNNER_TEMP/bazel-cached"
+  cat >"$RUNNER_TEMP/bazel-cached/bazel" <<EOF
+#!/usr/bin/env bash
+case " \$* " in
+  *" build "* | *" test "*)
+    exec "$real" "\$@" "--disk_cache=$HOME/.cache/rtly-bazel/disk" "--repository_cache=$HOME/.cache/rtly-bazel/repos"
+    ;;
+esac
+exec "$real" "\$@"
+EOF
+  chmod +x "$RUNNER_TEMP/bazel-cached/bazel"
+  PATH="$RUNNER_TEMP/bazel-cached:$PATH"
+fi
+
+if ! rtly claims "$dir" >"$RUNNER_TEMP/claims.json"; then
+  printf '## Rattle proofs\n\nThe build or a proof failed. The log of this step says where.\n' >>"$GITHUB_STEP_SUMMARY"
+  exit 1
+fi
+
+total=$(jq '.properties | length' "$RUNNER_TEMP/claims.json")
+proved=$(jq '[.properties[] | select(.status == "proved")] | length' "$RUNNER_TEMP/claims.json")
+line="$proved of $total properties proved"
+echo "$line"
+{
+  printf '## Rattle proofs\n\n%s\n\n' "$line"
+  jq -r '(.properties[] | select(.status != "proved") | "- `\(.name)` (\(.status))"),
+    (.unproved_modules[]? | "- unproved module `\(.)`")' "$RUNNER_TEMP/claims.json"
+} >>"$GITHUB_STEP_SUMMARY"
+
+if [ "$proved" -lt "$min" ]; then
+  echo "$line, fewer than min-proved $min" >&2
+  exit 1
+fi

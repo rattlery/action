@@ -13,7 +13,9 @@
   <a href="https://rattlery.dev"><img alt="rattlery.dev" src="https://img.shields.io/badge/rattlery.dev-open-15231D?style=flat"></a>
 </p>
 
-[rtly](https://github.com/rattlery/rtly) is the package manager for [Rattle](https://github.com/anthropics/rattle), like pip, uv or cargo, and [Rattlery](https://rattlery.dev) is its registry. This action installs rtly in your workflow and publishes your package with the workflow's own OIDC identity, so there is no token or key to store. Anyone can then add it with `rtly add`. Publishing needs an x86-64 Linux runner. A project without Bazel also needs the Rattle toolchain on PATH:
+[rtly](https://github.com/rattlery/rtly) is the package manager for [Rattle](https://github.com/anthropics/rattle), like pip, uv or cargo, and [Rattlery](https://rattlery.dev) is its registry. This action installs rtly in your workflow, then proves your package or publishes it. It publishes with the workflow's own OIDC identity, so there is no token or key to store. Proving and publishing need an x86-64 Linux runner.
+
+To publish, so anyone can `rtly add your-scope/your-package`:
 
 ```yaml
 permissions:
@@ -24,34 +26,48 @@ steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with:
       persist-credentials: false
-  - uses: rattlery/action@v0.2.2
+  - uses: rattlery/action@v0.3.0
   - run: |
       rtly toolchain install
       echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
   - run: rtly publish --yes
 ```
 
-A Bazel project builds with `bazel` instead: set `publish: true` on the action and leave out the two `run` steps.
-
-You can also pin the full commit SHA of the release:
+A project that brings its own Rattle through `local_path_override` can set `publish: true` on the action and leave out the two `run` steps. You can also pin the full commit SHA of the release:
 
 ```yaml
-  - uses: rattlery/action@e01534c26fb705df985b062d651a2da6fdde45ff # v0.2.2
+  - uses: rattlery/action@<full commit SHA> # v0.3.0
 ```
 
-Once published, users install your package with:
+To prove every push and pull request without publishing, set `prove`. It installs the toolchain itself, writes the proof count to the job summary and needs no `id-token` permission, so it also runs on pull requests from forks:
 
-```sh
-rtly add your-scope/your-package
+```yaml
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: rattlery/action@v0.3.0
+        with:
+          prove: true
+          min-proved: 12 # optional
 ```
 
-To install rtly without publishing, leave `publish` out. The later steps can then run `rtly add`, `rtly verify` and `rtly update`.
+With neither `publish` nor `prove`, the later steps can run `rtly add`, `rtly verify` and `rtly update`.
 
 | Input | Meaning |
 | --- | --- |
-| `version` | rtly release to install, or `latest`. Default `v0.9.1`. |
+| `version` | rtly release to install, or `latest`. Default `v0.9.2`. |
 | `publish` | `true` to publish. Default `false`. |
 | `path` | Package folder. Default `.`. |
+| `prove` | `true` to build and prove without publishing. Default `false`. |
+| `min-proved` | With `prove`, the lowest number of proved properties that passes. |
 | `archive` | A prebuilt archive to publish instead of a folder. Publishes even when `publish` is false. |
 | `signature` | Optional owner signature file made offline with `rtly sign`, for `archive`. |
 | `claims` | Optional claims file. |
@@ -59,12 +75,12 @@ To install rtly without publishing, leave `publish` out. The later steps can the
 To publish a prebuilt archive, the workflow still logs in with its own OIDC identity and needs no toolchain:
 
 ```yaml
-  - uses: rattlery/action@v0.2.2
+  - uses: rattlery/action@v0.3.0
     with:
       archive: dist/pkg.tar.gz
 ```
 
-If you registered an owner key, also pass `signature`. The archive inputs need rtly v0.7.0 or newer.
+If you registered an owner key, also pass `signature`.
 
 [Docs](https://rattlery.dev/install) · [Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
 
