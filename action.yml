@@ -7,7 +7,7 @@ branding:
 inputs:
   version:
     description: rtly version to install, with or without the leading v, or latest.
-    default: v0.9.0
+    default: v0.9.1
   publish:
     description: Run rtly publish after installing. Needs id-token write permission.
     default: "false"
