@@ -13,7 +13,7 @@
   <a href="https://rattlery.dev"><img alt="rattlery.dev" src="https://img.shields.io/badge/rattlery.dev-open-15231D?style=flat"></a>
 </p>
 
-[rtly](https://github.com/rattlery/rtly) is the package manager for [Rattle](https://github.com/anthropics/rattle), like pip, uv or cargo, and [Rattlery](https://rattlery.dev) is its registry. This action installs rtly in your workflow and publishes your package with the workflow's own OIDC identity, so there is no token or key to store. Anyone can then add it with `rtly add`. Publishing needs an x86-64 Linux runner with the Rattle toolchain on PATH.
+[rtly](https://github.com/rattlery/rtly) is the package manager for [Rattle](https://github.com/anthropics/rattle), like pip, uv or cargo, and [Rattlery](https://rattlery.dev) is its registry. This action installs rtly in your workflow and publishes your package with the workflow's own OIDC identity, so there is no token or key to store. Anyone can then add it with `rtly add`. Publishing needs an x86-64 Linux runner. A project without Bazel also needs the Rattle toolchain on PATH:
 
 ```yaml
 permissions:
@@ -25,16 +25,18 @@ steps:
     with:
       persist-credentials: false
   - uses: rattlery/action@v0.2.2
-    with:
-      publish: true
+  - run: |
+      rtly toolchain install
+      echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
+  - run: rtly publish --yes
 ```
 
-For the strongest guarantee, pin the full commit SHA of the tag instead, since a tag can move:
+A Bazel project builds with `bazel` instead: set `publish: true` on the action and leave out the two `run` steps.
+
+You can also pin the full commit SHA of the release:
 
 ```yaml
   - uses: rattlery/action@e01534c26fb705df985b062d651a2da6fdde45ff # v0.2.2
-    with:
-      publish: true
 ```
 
 Once published, users install your package with:
@@ -45,15 +47,16 @@ rtly add your-scope/your-package
 
 To install rtly without publishing, leave `publish` out. The later steps can then run `rtly add`, `rtly verify` and `rtly update`.
 
-Inputs are `version` (the rtly release to install), `publish` (`true` to publish) and `path` (the package folder).
-
 | Input | Meaning |
 | --- | --- |
+| `version` | rtly release to install, or `latest`. Default `v0.9.1`. |
+| `publish` | `true` to publish. Default `false`. |
+| `path` | Package folder. Default `.`. |
 | `archive` | A prebuilt archive to publish instead of a folder. Publishes even when `publish` is false. |
 | `signature` | Owner signature file made offline with `rtly sign`. Required with `archive`. |
 | `claims` | Optional claims file. |
 
-To publish an archive you built and signed offline, the workflow still logs in with its own OIDC identity:
+To publish an archive you built and signed offline, the workflow still logs in with its own OIDC identity and needs no toolchain:
 
 ```yaml
   - uses: rattlery/action@v0.2.2
@@ -62,7 +65,7 @@ To publish an archive you built and signed offline, the workflow still logs in w
       signature: dist/pkg.sig
 ```
 
-The archive inputs need rtly v0.7.0 or newer. The default is v0.9.0.
+The archive inputs need rtly v0.7.0 or newer.
 
 [Docs](https://rattlery.dev/install) · [Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
 
