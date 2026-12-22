@@ -62,7 +62,7 @@ To publish an archive you built and signed offline, the workflow still logs in w
       signature: dist/pkg.sig
 ```
 
-The archive inputs need rtly v0.7.0 or newer, which is the default.
+The archive inputs need rtly v0.7.0 or newer. The default is v0.8.0.
 
 [Docs](https://rattlery.dev/install) · [Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
 
