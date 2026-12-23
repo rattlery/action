@@ -17,11 +17,16 @@ if [ "\$1" = toolchain ]; then
   echo '{"dir":"$tmp/tc","bin":"$tmp/tc/bin","workspace":"$tmp/tc/src/rattle"}'
   exit 0
 fi
+if [ "\$2" = --help ]; then
+  echo "Usage: rtly claims [--json] [dir]"
+  exit 0
+fi
 cp "$tmp/proj/MODULE.bazel" "$tmp/seen.bazel"
 echo "\${USE_BAZEL_VERSION:-}" >"$tmp/version"
 bazel --ignore_all_rc_files build //pkg
 bazel shutdown
 [ -z "\${BROKEN:-}" ] || exit 1
+[ "\$2" = --json ] || { echo "Claims: 2, proved: 1. rtly claims --json prints each one."; exit 0; }
 [ -z "\${CLAIMS:-}" ] || { echo "\$CLAIMS"; exit 0; }
 echo '{"properties":[{"name":"a","status":"proved"},{"name":"b","status":"assumed"}],"unproved_modules":["m"]}'
 EOF
