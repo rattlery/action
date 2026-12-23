@@ -86,9 +86,11 @@ check "proved=1 total=1 label=proofs: proved" \
   "$(status 'CLAIMS={"properties":[{"name":"a","status":"proved"}]}' >/dev/null; outputs)" outputs-proved
 check "proved=0 total=0 label=proofs: none" \
   "$(status 'CLAIMS={"properties":[]}' >/dev/null; outputs)" outputs-none
-echo '{"name":"acme/widgets"}' >"$tmp/proj/pkg/rattlery.json"
-status >/dev/null
-check 1 "$(grep -cF '](https://rattlery.dev/packages/acme/widgets)' "$tmp/run/summary")" badge
+for name in github.com/acme/widgets acme/widgets; do
+  echo "{\"name\":\"$name\"}" >"$tmp/proj/pkg/rattlery.json"
+  status >/dev/null
+  check 1 "$(grep -cF "](https://rattlery.dev/packages/$name)" "$tmp/run/summary")" "badge $name"
+done
 echo '{"name":"x) <b>"}' >"$tmp/proj/pkg/rattlery.json"
 status >/dev/null
 check 0 "$(grep -c 'rattlery.dev' "$tmp/run/summary")" bad-name-no-badge

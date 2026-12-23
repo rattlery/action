@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.4.1
+      - uses: rattlery/action@v0.4.2
         with:
           prove: true
 ```
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.4.1
+      - uses: rattlery/action@v0.4.2
       - run: |
           rtly toolchain install
           echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"

@@ -28,7 +28,7 @@ if ! rtly "${args[@]}" | tee "$log"; then
   exit 1
 fi
 
-name=$(sed -nE 's#^(Published )?([a-z0-9-]+/[a-z0-9-]+) [0-9].*#\2#p' "$log" | head -n 1)
+name=$(sed -nE 's#^(Published )?(([a-z0-9._-]+/)+[a-z0-9-]+) [0-9].*#\2#p' "$log" | head -n 1)
 {
   printf '## Rattlery publish\n\n```text\n'
   cat "$log"
