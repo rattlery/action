@@ -15,12 +15,13 @@
 
 [rtly](https://github.com/rattlery/rtly) is the package manager for [Rattle](https://github.com/anthropics/rattle), like pip, uv or cargo, and [Rattlery](https://rattlery.dev) is its registry. This action installs rtly, then proves your package or publishes it from an x86-64 Linux runner.
 
-Prove every pull request, forks included. The job summary shows how many properties are proved:
+## Prove pull requests
+
+It works on forks too. The job summary lists every property and whether it is proved.
 
 ```yaml
 on: pull_request
-permissions:
-  contents: read
+permissions: {contents: read}
 jobs:
   prove:
     runs-on: ubuntu-latest
@@ -31,54 +32,29 @@ jobs:
           prove: true
 ```
 
-The summary also lists every property and, with a `rattlery.json`, the badge lines for your README.
-
-## Pull request labels
-
-The step has the outputs `proved`, `total` and `label`. To label pull requests, give the job `pull-requests: write`, give the step `id: proofs` and add this step. Forks get a read-only token, so it skips them:
-
-```yaml
-- if: always() && steps.proofs.outputs.label && github.event.pull_request.head.repo.full_name == github.repository
-  env:
-    GH_TOKEN: ${{ github.token }}
-    LABEL: ${{ steps.proofs.outputs.label }}
-    LABELS: repos/${{ github.repository }}/issues/${{ github.event.number }}/labels
-  run: |
-    gh api "$LABELS" --jq '.[].name | select(startswith("proofs: "))' |
-      while read -r old; do gh api -X DELETE "$LABELS/${old// /%20}" --silent; done
-    gh api "$LABELS" -f "labels[]=$LABEL" --silent
-```
+On `ubuntu-latest`, a package with 4 properties took 9 min 27 s with no cache. A rerun with the cache took 1 min 37 s.
 
 ## Publish
 
-The workflow's own OIDC identity signs you in. Pin a tag, or a commit as `rattlery/action@<full commit SHA> # v0.4.0`.
+`rtly init` writes the `rattlery.json` you need. Then a version tag publishes, and the workflow's OIDC identity signs you in.
 
 ```yaml
-permissions:
-  contents: read
-  id-token: write
-steps:
-  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-  - uses: rattlery/action@v0.4.0
-  - run: |
-      rtly toolchain install
-      echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
-  - run: rtly publish --yes
+on: {push: {tags: [v*]}}
+permissions: {contents: read, id-token: write}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: rattlery/action@v0.4.0
+      - run: |
+          rtly toolchain install
+          echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
+      - run: rtly publish --yes
 ```
 
-A publish through `publish` or `archive` ends with a job summary. Show your package's result in its README:
+Pin a tag, or a full commit SHA. [action.yml](action.yml) lists all inputs, such as `min-proved` and `path`.
 
-```markdown
-[![Rattlery](https://rattlery.dev/badge/OWNER/NAME/tier.svg)](https://rattlery.dev/packages/OWNER/NAME)
-```
-
-| Input | Meaning |
-| --- | --- |
-| `prove` | `true` to build and prove without publishing. |
-| `min-proved` | With `prove`, the lowest number of proved properties that passes. |
-| `publish` | `true` to publish from this step, for a project that brings its own Rattle. |
-| `path` | Package folder. Default `.`. |
-
-[All inputs](action.yml) · [Docs](https://rattlery.dev/publish-actions) · [Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
+[Pull request labels](docs/labels.md) · [README badges](docs/badges.md) · [Docs](https://rattlery.dev/publish-actions) · [Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
 
 Licensed under Apache-2.0.
