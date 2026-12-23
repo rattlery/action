@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.4.0
+      - uses: rattlery/action@v0.4.1
         with:
           prove: true
 ```
@@ -36,7 +36,7 @@ On `ubuntu-latest`, a package with 4 properties took 9 min 27 s with no cache. A
 
 ## Publish
 
-`rtly init` writes the `rattlery.json` you need. Then a version tag publishes, and the workflow's OIDC identity signs you in.
+`rtly init --ci` writes `rattlery.json` and a full publish workflow for you, on Windows, macOS and Linux. Then a version tag publishes, and the workflow's OIDC identity signs you in. The short form is:
 
 ```yaml
 on: {push: {tags: [v*]}}
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.4.0
+      - uses: rattlery/action@v0.4.1
       - run: |
           rtly toolchain install
           echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
