@@ -59,7 +59,13 @@ EOF
   PATH="$RUNNER_TEMP/bazel-cached:$PATH"
 fi
 
-if ! rtly claims "$dir" >"$RUNNER_TEMP/claims.json"; then
+# rtly before 0.11 has no --json here and prints JSON without it.
+json=
+if [[ $(rtly claims --help 2>/dev/null || true) == *--json* ]]; then
+  json=--json
+fi
+
+if ! rtly claims ${json:+"$json"} "$dir" >"$RUNNER_TEMP/claims.json"; then
   echo "label=proofs: failed" >>"$output"
   printf '## Rattle proofs\n\nThe build or a proof failed. The log of this step says where.\n' >>"$GITHUB_STEP_SUMMARY"
   exit 1
