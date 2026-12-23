@@ -5,6 +5,7 @@ The GitHub Action that publishes a Rattle package from CI without a secret. A co
 ## Where things are
 
 - action.yml: the action.
+- docs/: pull request labels and README badges, linked from the README.
 - scripts/: the shell behind the steps, each with a test in tests/.
 - .config/: shared lint configs, copied verbatim from the org's shared set.
 - .github/workflows/ci.yml: runs the gate.
