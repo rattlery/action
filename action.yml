@@ -29,6 +29,16 @@ inputs:
   claims:
     description: Optional path to a claims file for archive.
     default: ""
+outputs:
+  proved:
+    description: With prove, the number of proved properties.
+    value: ${{ steps.prove.outputs.proved }}
+  total:
+    description: With prove, the number of claimed properties.
+    value: ${{ steps.prove.outputs.total }}
+  label:
+    description: "With prove, a pull request label: proofs: proved, partial, none or failed."
+    value: ${{ steps.prove.outputs.label }}
 runs:
   using: composite
   steps:
@@ -85,6 +95,7 @@ runs:
         key: rtly-bazel-${{ runner.os }}-${{ steps.toolchain.outputs.id }}-${{ github.sha }}
         restore-keys: rtly-bazel-${{ runner.os }}-${{ steps.toolchain.outputs.id }}-
     - name: Prove
+      id: prove
       if: inputs.prove == 'true'
       shell: bash
       env:

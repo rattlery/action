@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/badges.sh"
+output=${GITHUB_OUTPUT:-/dev/null}
 
 min=${MIN_PROVED:-0}
 if ! [[ $min =~ ^[0-9]+$ ]]; then
@@ -58,6 +60,7 @@ EOF
 fi
 
 if ! rtly claims "$dir" >"$RUNNER_TEMP/claims.json"; then
+  echo "label=proofs: failed" >>"$output"
   printf '## Rattle proofs\n\nThe build or a proof failed. The log of this step says where.\n' >>"$GITHUB_STEP_SUMMARY"
   exit 1
 fi
@@ -69,8 +72,22 @@ echo "$line"
 {
   printf '## Rattle proofs\n\n%s\n\n' "$line"
   jq -r '(.properties[] | select(.status != "proved") | "- `\(.name)` (\(.status))"),
-    (.unproved_modules[]? | "- unproved module `\(.)`")' "$RUNNER_TEMP/claims.json"
+    (.unproved_modules[]? | "- unproved module `\(.)`"),
+    (.properties[] | select(.status == "proved") | "- `\(.name)` (proved)")' "$RUNNER_TEMP/claims.json"
+  name=$(jq -r '.name // empty' "$dir/rattlery.json" 2>/dev/null || true)
+  if [[ $name =~ ^[a-z0-9-]+/[a-z0-9-]+$ ]]; then
+    printf '\nBadges for your README, once the package is published:\n\n'
+    badges "$name"
+  fi
 } >>"$GITHUB_STEP_SUMMARY"
+
+label=partial
+if [ "$total" -eq 0 ]; then
+  label=none
+elif [ "$proved" -eq "$total" ] && jq -e '(.unproved_modules // []) == []' "$RUNNER_TEMP/claims.json" >/dev/null; then
+  label=proved
+fi
+printf 'proved=%s\ntotal=%s\nlabel=proofs: %s\n' "$proved" "$total" "$label" >>"$output"
 
 if [ "$proved" -lt "$min" ]; then
   echo "$line, fewer than min-proved $min" >&2
