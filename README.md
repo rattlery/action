@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.3.0
+      - uses: rattlery/action@v0.4.0
         with:
           prove: true
 ```
@@ -35,7 +35,7 @@ The summary also lists every property and, with a `rattlery.json`, the badge lin
 
 ## Pull request labels
 
-From v0.4.0 the step has the outputs `proved`, `total` and `label`. To label pull requests, give the job `pull-requests: write`, give the step `id: proofs` and add this step. Forks get a read-only token, so it skips them:
+The step has the outputs `proved`, `total` and `label`. To label pull requests, give the job `pull-requests: write`, give the step `id: proofs` and add this step. Forks get a read-only token, so it skips them:
 
 ```yaml
 - if: always() && steps.proofs.outputs.label && github.event.pull_request.head.repo.full_name == github.repository
@@ -51,7 +51,7 @@ From v0.4.0 the step has the outputs `proved`, `total` and `label`. To label pul
 
 ## Publish
 
-The workflow's own OIDC identity signs you in. Pin a tag, or a commit as `rattlery/action@<full commit SHA> # v0.3.0`.
+The workflow's own OIDC identity signs you in. Pin a tag, or a commit as `rattlery/action@<full commit SHA> # v0.4.0`.
 
 ```yaml
 permissions:
@@ -59,7 +59,7 @@ permissions:
   id-token: write
 steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-  - uses: rattlery/action@v0.3.0
+  - uses: rattlery/action@v0.4.0
   - run: |
       rtly toolchain install
       echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
