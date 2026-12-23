@@ -1,7 +1,7 @@
 # README badges
 
-A publish through `publish` or `archive` ends with a job summary that has these lines ready to copy. With `prove`, the summary has them too when the package has a `rattlery.json`. Put your package's name in place of `OWNER/NAME`:
+A publish through `publish` or `archive` ends with a job summary that has these lines ready to copy. With `prove`, the summary has them too when the package has a `rattlery.json`. Put your package's owner and name in place of `OWNER` and `NAME`:
 
 ```markdown
-[![Rattlery](https://rattlery.dev/badge/OWNER/NAME/tier.svg)](https://rattlery.dev/packages/OWNER/NAME) [![Re-checked](https://rattlery.dev/badge/OWNER/NAME/rechecked.svg)](https://rattlery.dev/packages/OWNER/NAME)
+[![Rattlery](https://rattlery.dev/badge/github.com/OWNER/NAME/tier.svg)](https://rattlery.dev/packages/github.com/OWNER/NAME) [![Re-checked](https://rattlery.dev/badge/github.com/OWNER/NAME/rechecked.svg)](https://rattlery.dev/packages/github.com/OWNER/NAME)
 ```

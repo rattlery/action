@@ -75,7 +75,7 @@ echo "$line"
     (.unproved_modules[]? | "- unproved module `\(.)`"),
     (.properties[] | select(.status == "proved") | "- `\(.name)` (proved)")' "$RUNNER_TEMP/claims.json"
   name=$(jq -r '.name // empty' "$dir/rattlery.json" 2>/dev/null || true)
-  if [[ $name =~ ^[a-z0-9-]+/[a-z0-9-]+$ ]]; then
+  if [[ $name =~ ^([a-z0-9._-]+/)+[a-z0-9-]+$ ]]; then
     printf '\nBadges for your README, once the package is published:\n\n'
     badges "$name"
   fi
