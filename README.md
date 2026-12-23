@@ -48,6 +48,12 @@ steps:
   - run: rtly publish --yes
 ```
 
+A publish through `publish` or `archive` ends with a job summary. Show your package's result in its README:
+
+```markdown
+[![Rattlery](https://rattlery.dev/badge/OWNER/NAME/tier.svg)](https://rattlery.dev/packages/OWNER/NAME)
+```
+
 | Input | Meaning |
 | --- | --- |
 | `prove` | `true` to build and prove without publishing. |
