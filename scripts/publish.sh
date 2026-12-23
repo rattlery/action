@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/badges.sh"
 
 if [ -z "${ARCHIVE:-}" ]; then
   args=(publish --yes "${PACKAGE_PATH:-.}")
@@ -33,10 +34,7 @@ name=$(sed -nE 's#^(Published )?([a-z0-9-]+/[a-z0-9-]+) [0-9].*#\2#p' "$log" | h
   cat "$log"
   printf '```\n'
   if [ -n "$name" ]; then
-    page="https://rattlery.dev/packages/$name"
-    badge="https://rattlery.dev/badge/$name"
-    printf '\nBadges for your README:\n\n```markdown\n'
-    printf '[![Rattlery](%s/tier.svg)](%s) [![Re-checked](%s/rechecked.svg)](%s)\n' "$badge" "$page" "$badge" "$page"
-    printf '```\n'
+    printf '\nBadges for your README:\n\n'
+    badges "$name"
   fi
 } >>"$summary"

@@ -22,6 +22,7 @@ echo "\${USE_BAZEL_VERSION:-}" >"$tmp/version"
 bazel --ignore_all_rc_files build //pkg
 bazel shutdown
 [ -z "\${BROKEN:-}" ] || exit 1
+[ -z "\${CLAIMS:-}" ] || { echo "\$CLAIMS"; exit 0; }
 echo '{"properties":[{"name":"a","status":"proved"},{"name":"b","status":"assumed"}],"unproved_modules":["m"]}'
 EOF
 chmod +x "$tmp/bin/"*
@@ -47,8 +48,9 @@ check() {
 }
 prove() {
   : >"$tmp/run/summary"
+  : >"$tmp/run/output"
   env RUNNER_TEMP="$tmp/run" GITHUB_STEP_SUMMARY="$tmp/run/summary" PACKAGE_PATH="$tmp/proj/pkg" \
-    RATTLE_WORKSPACE="$tmp/tc/src/rattle" "$@" bash "$here/scripts/prove.sh" >"$tmp/run/out" 2>&1
+    GITHUB_OUTPUT="$tmp/run/output" RATTLE_WORKSPACE="$tmp/tc/src/rattle" "$@" bash "$here/scripts/prove.sh" >"$tmp/run/out" 2>&1
   echo $?
 }
 status() { prove "$@" || true; }
@@ -62,8 +64,10 @@ check yes "$([ -f "$tmp/tc/src/rattle/build/rattle" ] && echo yes)" compiler-pla
 
 check 0 "$(status)" passes
 check "1 of 2 properties proved" "$(head -n 1 "$tmp/run/out")" count
-check '## Rattle proofs|1 of 2 properties proved|- `b` (assumed)|- unproved module `m`' \
+check '## Rattle proofs|1 of 2 properties proved|- `b` (assumed)|- unproved module `m`|- `a` (proved)' \
   "$(grep . "$tmp/run/summary" | paste -sd'|')" summary
+outputs() { paste -sd' ' "$tmp/run/output"; }
+check "proved=1 total=2 label=proofs: partial" "$(outputs)" outputs-partial
 check 1 "$(grep -c 'module_name = "rattle"' "$tmp/seen.bazel")" one-override
 check 'local_path_override(module_name = "rattle", path = "../tc/src/rattle")' "$(tail -n 1 "$tmp/seen.bazel")" relative
 check 1 "$(grep -c '"other"' "$tmp/seen.bazel")" other-override-kept
@@ -77,6 +81,17 @@ check 1 "$(status MIN_PROVED=2)" min-missed
 check 1 "$(status MIN_PROVED=two)" min-invalid
 check 1 "$(status BROKEN=1)" build-fails
 check 1 "$(grep -c 'proof failed' "$tmp/run/summary")" failure-summary
+check "label=proofs: failed" "$(status BROKEN=1 >/dev/null; outputs)" outputs-failed
+check "proved=1 total=1 label=proofs: proved" \
+  "$(status 'CLAIMS={"properties":[{"name":"a","status":"proved"}]}' >/dev/null; outputs)" outputs-proved
+check "proved=0 total=0 label=proofs: none" \
+  "$(status 'CLAIMS={"properties":[]}' >/dev/null; outputs)" outputs-none
+echo '{"name":"acme/widgets"}' >"$tmp/proj/pkg/rattlery.json"
+status >/dev/null
+check 1 "$(grep -cF '](https://rattlery.dev/packages/acme/widgets)' "$tmp/run/summary")" badge
+echo '{"name":"x) <b>"}' >"$tmp/proj/pkg/rattlery.json"
+status >/dev/null
+check 0 "$(grep -c 'rattlery.dev' "$tmp/run/summary")" bad-name-no-badge
 check 1 "$(status RATTLE_WORKSPACE=)" no-workspace
 
 exit $fail
