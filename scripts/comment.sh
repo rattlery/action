@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/package.sh"
 
 report=$RUNNER_TEMP/contracts.md
-marker="<!-- rattlery-contracts ${PACKAGE_PATH//[^A-Za-z0-9._\/-]/} -->"
-body="" notice="The old pull request comment could not be updated."
+marker="<!-- rattlery-contracts $id -->"
+body="" notice="The old pull request comment could not be updated and may be out of date."
 if [ -s "$report" ]; then
   # GitHub refuses a comment over 65536 characters.
   body=$(jq -Rs --arg marker "$marker" '
@@ -11,7 +12,7 @@ if [ -s "$report" ]; then
     then .[:65000] + "\n</pre>\n\nCut short, the job summary has it all.\n"
     else . end
     | {body: ($marker + "\n" + .)}' "$report")
-  notice="No pull request comment: give the job pull-requests: write. The job summary has the report."
+  notice="The pull request comment was not written: give the job pull-requests: write. An older comment may be out of date. The job summary has the report."
 fi
 # A later use of the action in this job must not post this report again.
 rm -f "$report"
@@ -29,7 +30,7 @@ post() {
   # Without a report, only an old comment is wrong. No new one is made.
   if [ -z "$body" ]; then
     [ -n "$id" ] || return 0
-    body=$(jq -n --arg body "$marker"$'\n'"The contracts of the newest commit could not be compared: $RUN_URL" \
+    body=$(jq -n --arg body "$marker"$'\n'"The contracts of $title at $commit could not be compared: $RUN_URL" \
       '{body: $body}') || return
   fi
   if [ -n "$id" ]; then
