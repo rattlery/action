@@ -44,7 +44,7 @@ if [ -f "$root/MODULE.bazel" ]; then
 fi
 
 # rtly can ignore every rc file, so the cache flags go on Bazel's command line.
-if real=$(command -v bazel); then
+if [ "${CACHE:-true}" = true ] && real=$(command -v bazel); then
   mkdir -p "$RUNNER_TEMP/bazel-cached"
   cat >"$RUNNER_TEMP/bazel-cached/bazel" <<EOF
 #!/usr/bin/env bash
