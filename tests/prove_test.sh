@@ -9,7 +9,7 @@ touch "$tmp/tc/bin/rattle"
 echo 9.3.1 >"$tmp/tc/src/rattle/.bazelversion"
 
 # jq writes CRLF on Windows.
-printf '#!/usr/bin/env bash\n"%s" "$@" | tr -d "\\r"\n' "$(command -v jq)" >"$tmp/bin/jq"
+printf '#!/usr/bin/env bash\nset -o pipefail\n"%s" "$@" | tr -d "\\r"\n' "$(command -v jq)" >"$tmp/bin/jq"
 printf '#!/usr/bin/env bash\necho "$*" >>"%s/bazel.log"\n' "$tmp" >"$tmp/bin/bazel"
 cat >"$tmp/bin/rtly" <<EOF
 #!/usr/bin/env bash
@@ -19,7 +19,12 @@ if [ "\$1" = toolchain ]; then
     exit 0
   fi
   echo "\$*" >"$tmp/toolchain.args"
-  echo '{"dir":"$tmp/tc","bin":"$tmp/tc/bin","workspace":"$tmp/tc/src/rattle"}'
+  # Like rtly, a reply with a warning is laid out over several lines.
+  if [[ " \$* " == *" --bazelrc "* ]]; then
+    printf '{\n  "bin": "$tmp/tc/bin",\n  "dir": "$tmp/tc",\n  "warnings": [\n    "outside"\n  ],\n  "workspace": "$tmp/tc/src/rattle"\n}\n'
+  else
+    echo '{"dir":"$tmp/tc","bin":"$tmp/tc/bin","workspace":"$tmp/tc/src/rattle"}'
+  fi
   exit 0
 fi
 if [ "\$2" = --help ]; then
@@ -80,49 +85,71 @@ check "cache-key=rtly-bazel-Linux-tc-8.5.0-$(sha256sum "$tmp/proj/rtly.lock" | c
 rm "$tmp/proj/.bazelversion" "$tmp/proj/rtly.lock"
 
 mkdir -p "$tmp/home"
-printf 'build --jobs=2' >"$tmp/home/.bazelrc"
+printf 'build --jobs=2 \\' >"$tmp/linked.bazelrc"
+ln -s "$tmp/linked.bazelrc" "$tmp/home/.bazelrc"
+cp "$tmp/linked.bazelrc" "$tmp/bazelrc.orig"
+echo 'try-import %workspace%/user.bazelrc' >"$tmp/proj/.bazelrc"
 job() {
   : >"$tmp/env"
-  env -u USE_BAZEL_VERSION HOME="$tmp/home" PACKAGE_PATH="$tmp/proj/pkg" GITHUB_PATH="$tmp/path" \
+  : >"$tmp/path"
+  env -u USE_BAZEL_VERSION HOME="$tmp/home" RUNNER_TEMP="$tmp/run" PACKAGE_PATH="$tmp/proj/pkg" GITHUB_PATH="$tmp/path" \
     GITHUB_OUTPUT="$tmp/job" GITHUB_ENV="$tmp/env" TOOLCHAIN=true "$@" bash "$here/scripts/toolchain.sh" >"$tmp/job.out" 2>&1
   echo $?
 }
-ours() { grep ' # rattlery-action$' "$tmp/home/.bazelrc" | paste -sd'|'; }
+rc() { sed 's/.* --bazelrc //' "$tmp/toolchain.args"; }
+ours() { grep ' # rattlery-action$' "$(rc)" | paste -sd'|'; }
 lines="common --disk_cache=$tmp/home/.cache/rtly-bazel/disk # rattlery-action"
 lines+="|common --repository_cache=$tmp/home/.cache/rtly-bazel/repos # rattlery-action"
 check 0 "$(job)" job-toolchain
-check "toolchain install --json --bazelrc $tmp/home/.bazelrc" "$(cat "$tmp/toolchain.args")" job-bazelrc
+check "$tmp/run" "$(dirname "$(dirname "$(rc)")")" job-rc-in-job-folder
 check "$lines" "$(ours)" job-cache-lines
-check "build --jobs=2" "$(head -n 1 "$tmp/home/.bazelrc")" job-keeps-rc
 check USE_BAZEL_VERSION=9.3.1 "$(cat "$tmp/env")" job-bazel-version
-check 0 "$(job)" job-again
-check "$lines" "$(ours)" job-no-duplicates
+shim=$(tail -n 1 "$tmp/path")
+: >"$tmp/bazel.log"
+"$shim/bazel" test //...
+"$shim/bazel" --version
+check "--bazelrc=$(rc) test //...|--version" "$(paste -sd'|' "$tmp/bazel.log")" job-bazel-reads-rc
+check yes "$([ -L "$tmp/home/.bazelrc" ] && cmp -s "$tmp/linked.bazelrc" "$tmp/bazelrc.orig" && echo yes)" job-home-untouched
+check no "$([ -e "$tmp/proj/user.bazelrc" ] && echo yes || echo no)" job-project-untouched
+check 0 "$(job TOOLCHAIN=TRUE CACHE=FALSE)" job-cache-off
+check "common --disk_cache= # rattlery-action" "$(ours)" job-cache-off-lines
+for pin in "$tmp/proj/.bazeliskrc" "$tmp/home/.bazeliskrc"; do
+  echo 'USE_BAZEL_VERSION=8.5.0' >"$pin"
+  check 0 "$(job)" job-bazeliskrc
+  check "" "$(cat "$tmp/env")" job-bazeliskrc-wins
+  check "restore-key=${prefix/9.3.1/8.5.0}" "$(tail -n 2 "$tmp/job" | head -n 1)" job-bazeliskrc-key
+  rm "$pin"
+done
 echo 8.5.0 >"$tmp/proj/.bazelversion"
-check 0 "$(job CACHE=false)" job-cache-off
-check "" "$(ours)" job-cache-off-lines
+check 0 "$(job)" job-own-bazel
 check "" "$(cat "$tmp/env")" job-own-bazel-version
-rm "$tmp/proj/.bazelversion"
+rm "$tmp/proj/.bazelversion" "$tmp/proj/.bazelrc"
 check 1 "$(job OLD=old)" job-old-rtly
 check "toolchain: true needs rtly 0.18.0 or newer: set the version input to v0.18.0 or later" \
   "$(cat "$tmp/job.out")" job-old-rtly-line
-said="No user.bazelrc is read by the project's .bazelrc, so ~/.bazelrc is used, for every bazel project in this job."
-job >/dev/null
-check 1 "$(grep -cxF "$said" "$tmp/job.out")" job-says-home
-rm "$tmp/home/.bazelrc"
-for import in 'try-import %workspace%/user.bazelrc' 'import "%workspace%/user.bazelrc"'; do
-  printf '%s\r\n' "$import" >"$tmp/proj/.bazelrc"
-  check 0 "$(job)" "job-project $import"
-  check "toolchain install --json --bazelrc $tmp/proj/user.bazelrc" "$(cat "$tmp/toolchain.args")" "job-project-rc $import"
-  check 2 "$(grep -c rattlery-action "$tmp/proj/user.bazelrc")" "job-project-lines $import"
-  check 0 "$(grep -cxF "$said" "$tmp/job.out")" "job-project-quiet $import"
-done
-check no "$([ -s "$tmp/home/.bazelrc" ] && echo yes || echo no)" job-home-untouched
-echo '# try-import %workspace%/user.bazelrc' >"$tmp/proj/.bazelrc"
-job >/dev/null
-check "toolchain install --json --bazelrc $tmp/home/.bazelrc" "$(cat "$tmp/toolchain.args")" job-commented-import
-rm "$tmp/proj/.bazelrc" "$tmp/proj/user.bazelrc"
 env HOME="$tmp/home" PACKAGE_PATH="$tmp/proj" GITHUB_PATH="$tmp/path" GITHUB_OUTPUT="$tmp/job" bash "$here/scripts/toolchain.sh"
 check "toolchain install --json" "$(cat "$tmp/toolchain.args")" prove-only-leaves-rc
+# REAL_RTLY names an rtly 0.18.0 or newer, which downloads the toolchain from the hub.
+if [ -n "${REAL_RTLY:-}" ]; then
+  mkdir -p "$tmp/real" "$tmp/realhome"
+  ln -s "$REAL_RTLY" "$tmp/real/rtly"
+  real() {
+    : >"$tmp/path"
+    env -u USE_BAZEL_VERSION -u RATTLE_HOME PATH="$tmp/real:$PATH" HOME="$tmp/realhome" RUNNER_TEMP="$tmp/run" \
+      PACKAGE_PATH="$tmp/proj" GITHUB_PATH="$tmp/path" GITHUB_OUTPUT="$tmp/job" GITHUB_ENV="$tmp/env" \
+      TOOLCHAIN=true "$@" bash "$here/scripts/toolchain.sh" >"$tmp/job.out" 2>&1 || { cat "$tmp/job.out" >&2; return 1; }
+    cat "$(tail -n 1 "$tmp/path")/rattle.bazelrc"
+  }
+  got=$(real CACHE=false)
+  check 0 $? real-cache-off
+  check 2 "$(wc -l <<<"$got")" real-cache-off-lines
+  check 0 "$(grep -c 'disk_cache=[^ ]' <<<"$got")" real-cache-off-no-disk
+  check "" "$(ls -A "$tmp/realhome")" real-cache-off-home
+  got=$(real)
+  check 0 $? real-toolchain
+  check 1 "$(grep -c -- '--override_module=rattle=.* # rtly$' <<<"$got")" real-override
+  check yes "$([ -d "$tmp/realhome/.rattle/toolchains" ] && echo yes)" real-home
+fi
 check yes "$([ -f "$tmp/tc/src/rattle/build/rattle" ] && echo yes)" compiler-placed
 
 check 0 "$(status)" passes

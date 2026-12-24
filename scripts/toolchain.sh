@@ -9,31 +9,44 @@ above() {
   done
   [ -f "$at/$1" ] && echo "$at/$1"
 }
+# GitHub compares the inputs without case.
+toolchain=${TOOLCHAIN:-false}
+toolchain=${toolchain,,}
+cache=${CACHE:-true}
 args=(--json)
-if [ "${TOOLCHAIN:-false}" = true ]; then
+pin=
+if [ "$toolchain" = true ]; then
   if [[ $(rtly toolchain install --help 2>/dev/null || true) != *--bazelrc* ]]; then
     echo "toolchain: true needs rtly 0.18.0 or newer: set the version input to v0.18.0 or later" >&2
     exit 1
   fi
-  # Bazel refuses the override in a project with no rattle module, so the project's own file comes first.
-  reads='^[[:space:]]*(try-)?import[[:space:]]+["'\'']?%workspace%/(\./)?user\.bazelrc["'\'']?([[:space:]]|$)'
-  if module=$(above MODULE.bazel) && grep -qsE "$reads" "${module%/*}/.bazelrc"; then
-    rc=${module%/*}/user.bazelrc
-  else
-    rc=$HOME/.bazelrc
-    echo "No user.bazelrc is read by the project's .bazelrc, so ~/.bazelrc is used, for every bazel project in this job."
+  if ! command -v bazel >/dev/null; then
+    echo "toolchain: true needs bazel on PATH: install it in a step before this action" >&2
+    exit 1
   fi
-  touch "$rc"
-  sed -i '/ # rattlery-action$/d' "$rc"
-  if [ "${CACHE:-true}" = true ]; then
-    [ -z "$(tail -c 1 "$rc")" ] || echo >>"$rc"
+  # Bazelisk puts this variable and .bazeliskrc above .bazelversion.
+  pin=${USE_BAZEL_VERSION:-}
+  for file in "$(above .bazeliskrc || true)" "$HOME/.bazeliskrc"; do
+    if [ -z "$pin" ] && [ -f "$file" ]; then
+      pin=$(sed -n 's/^[[:space:]]*USE_BAZEL_VERSION[[:space:]]*=//p' "$file" | head -n 1 | tr -cd '0-9A-Za-z._-')
+    fi
+  done
+  # The runner empties RUNNER_TEMP after the job, so nothing here reaches a later one.
+  shim=$(mktemp -d "$RUNNER_TEMP/rattle-bazel.XXXXXX")
+  rc=$shim/rattle.bazelrc
+  if [ "${cache,,}" = true ]; then
     # A cache set here makes rtly leave out its own, so only the folders this action uploads are used.
     printf 'common %s # rattlery-action\n' "--disk_cache=$HOME/.cache/rtly-bazel/disk" \
-      "--repository_cache=$HOME/.cache/rtly-bazel/repos" >>"$rc"
+      "--repository_cache=$HOME/.cache/rtly-bazel/repos" >"$rc"
+  else
+    # An empty disk cache stops rtly adding a lasting one, and HOME keeps its downloads in the job's folder.
+    echo 'common --disk_cache= # rattlery-action' >"$rc"
+    export HOME=$shim/home
+    mkdir "$HOME"
   fi
   args+=(--bazelrc "$rc")
 fi
-out=$(rtly toolchain install "${args[@]}" | tail -n 1)
+out=$(rtly toolchain install "${args[@]}")
 dir=$(jq -er .dir <<<"$out")
 workspace=$(jq -r '.workspace // ""' <<<"$out")
 if [ -n "$workspace" ]; then
@@ -42,13 +55,26 @@ if [ -n "$workspace" ]; then
   cp "$dir/bin/rattle" "$workspace/build/rattle"
 fi
 jq -er .bin <<<"$out" >>"$GITHUB_PATH"
+if [ "$toolchain" = true ]; then
+  for name in bazel bazelisk; do
+    real=$(command -v "$name") || continue
+    # Bazel takes --version only as its first argument.
+    printf '#!/usr/bin/env bash\n[ "${1:-}" != --version ] || exec %q --version\nexec %q --bazelrc=%q "$@"\n' \
+      "$real" "$real" "$rc" >"$shim/$name"
+    chmod +x "$shim/$name"
+  done
+  echo "$shim" >>"$GITHUB_PATH"
+  echo "bazel in later steps of this job already reads that file, so add nothing to .bazelrc."
+fi
 
 version=$(above .bazelversion) || version=$workspace/.bazelversion
 bazel=default
-if [ -f "$version" ]; then
+if [ -n "$pin" ]; then
+  bazel=$pin
+elif [ -f "$version" ]; then
   bazel=$(tr -cd '0-9A-Za-z._-' <"$version")
   # Later steps run bazel outside the toolchain's workspace.
-  if [ "${TOOLCHAIN:-false}" = true ] && [ "$version" = "$workspace/.bazelversion" ] && [ -z "${USE_BAZEL_VERSION:-}" ]; then
+  if [ "$toolchain" = true ] && [ "$version" = "$workspace/.bazelversion" ]; then
     echo "USE_BAZEL_VERSION=$bazel" >>"$GITHUB_ENV"
   fi
 fi

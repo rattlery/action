@@ -40,7 +40,9 @@ The cache is keyed on the compiler, the Bazel version and `rtly.lock`. Only a pu
 
 `toolchain: true` makes `bazel` in the later steps of the job use the Rattle toolchain. `MODULE.bazel` stays as it is, also when it points rattle at a folder on your own machine. It needs rtly 0.18.0 or newer. The cache works as it does for `prove`.
 
-The settings go into `user.bazelrc` in your project when `.bazelrc` has `try-import %workspace%/user.bazelrc`. Otherwise they go into `~/.bazelrc`, and then any other Bazel project built in the same job fails. Add that line if you have one.
+The settings live in the job's temporary folder, and a small `bazel` first on `PATH` reads them. Your project and `~/.bazelrc` are not changed. Any other Bazel project built later in the same job fails. If you install Bazel yourself, do it before this action.
+
+A self-hosted runner keeps the toolchain in `~/.rattle` and the cache in `~/.cache/rtly-bazel`. With `cache: false`, the toolchain goes to the temporary folder and is downloaded in every job.
 
 ```yaml
 on: {pull_request: {}, push: {branches: [main]}}
