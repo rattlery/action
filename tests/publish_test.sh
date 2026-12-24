@@ -43,6 +43,8 @@ cat > "$tmp/bin/rtly" <<'EOF'
 #!/usr/bin/env bash
 [ -z "${BROKEN:-}" ] || exit 1
 printf 'Published %s 0.1.0\nlog entry 7\n' "${NAME:-github.com/acme/widgets}"
+# rtly 0.14 and later
+[ -z "${OWN:-}" ] || printf '## Published by rtly\n' >>"$GITHUB_STEP_SUMMARY"
 EOF
 summary() {
   : >"$tmp/summary"
@@ -55,5 +57,6 @@ check "## Rattlery publish|\`\`\`text|Published github.com/acme/widgets 0.1.0|lo
   "$(summary)" summary
 check 1 "$(summary NAME=acme/widgets | grep -cF '](https://rattlery.dev/packages/acme/widgets)')" short-name-badge
 check "## Rattlery publish|Publishing failed. The log of this step says why." "$(summary BROKEN=1)" failure-summary
+check "## Published by rtly" "$(summary OWN=1)" rtly-summary-only
 
 exit $fail

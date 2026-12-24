@@ -68,6 +68,7 @@ check 0 "$(says -- '--x')" bad-name-skipped
 
 comment() {
   : >"$tmp/gh.log"
+  [ -n "${NONE:-}" ] || echo report >"$tmp/run/contracts.md"
   env RUNNER_TEMP="$tmp/run" PACKAGE_PATH=. REPO=o/r HEAD_REPO=o/r PR=7 "$@" bash "$here/scripts/comment.sh" >"$tmp/run/out" 2>&1
 }
 echo '[]' >"$tmp/comments"
@@ -79,13 +80,22 @@ echo '[{"id":5,"user":{"login":"github-actions[bot]"},"body":"<!-- rattlery-cont
 comment
 check 'api -X PATCH repos/o/r/issues/comments/5 --input - --silent' "$(cat "$tmp/gh.log")" updated
 head -c 200000 /dev/zero | tr '\0' a >"$tmp/run/contracts.md"
-comment
+NONE=1 comment
 check 1 "$(jq '.body | length < 65536' "$tmp/body" | grep -c true)" not-huge
 comment HEAD_REPO=fork/r
 check '' "$(cat "$tmp/gh.log")" fork
 comment DENIED=1
 check 0 $? denied
 check 1 "$(grep -c 'pull-requests: write' "$tmp/run/out")" denied-says
+NONE=1 comment RUN_URL=https://example.com/run/1
+check 'api -X PATCH repos/o/r/issues/comments/5 --input - --silent' "$(cat "$tmp/gh.log")" stale-updated
+check '<!-- rattlery-contracts . -->|The contracts of the newest commit could not be compared: https://example.com/run/1' \
+  "$(jq -r .body "$tmp/body" | tr -d '\r' | paste -sd'|')" stale-line
+NONE=1 comment RUN_URL=u HEAD_REPO=fork/r
+check '' "$(cat "$tmp/gh.log")" stale-fork
+echo '[]' >"$tmp/comments"
+NONE=1 comment RUN_URL=u
+check '' "$(cat "$tmp/gh.log")" no-comment-made
 
 compare OLD=1
 check 1 "$(says 'needs rtly 0.14 or newer')" old-rtly

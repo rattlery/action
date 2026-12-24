@@ -117,7 +117,7 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
       run: bash "$ACTION_PATH/scripts/contracts.sh"
     - name: Comment the contract changes
-      if: inputs.contracts == 'true' && github.event_name == 'pull_request'
+      if: ${{ !cancelled() && inputs.contracts == 'true' && github.event_name == 'pull_request' }}
       shell: bash
       env:
         PACKAGE_PATH: ${{ inputs.path }}
@@ -125,6 +125,7 @@ runs:
         REPO: ${{ github.repository }}
         HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         PR: ${{ github.event.pull_request.number }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         ACTION_PATH: ${{ github.action_path }}
       run: bash "$ACTION_PATH/scripts/comment.sh"
     - name: Publish

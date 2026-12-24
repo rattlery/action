@@ -36,7 +36,9 @@ On `ubuntu-latest`, a package with 4 properties took 9 min 27 s with no cache. A
 
 ## Contract changes on pull requests
 
-The job summary and one comment list what got weaker, stronger, new or gone against the base branch, and which dependency updates change a contract. The comment needs the line `pull-requests: write` under `permissions`. Without it the job passes and the summary still has the report. It never fails the job. Pull requests from forks get the summary only.
+The job summary and one comment list what got weaker, stronger, new or gone against the base branch, and which dependency updates change a contract.
+
+The comment needs the line `pull-requests: write` under `permissions`. Without it the job passes and the summary still has the report. If a later push cannot be compared, the comment says so. It never fails the job. Pull requests from forks get the summary only.
 
 ```yaml
 on: pull_request
