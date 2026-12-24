@@ -17,6 +17,9 @@ inputs:
   prove:
     description: Build and prove the package without publishing. Needs no id-token permission.
     default: "false"
+  cache:
+    description: With prove, keep the Bazel disk cache between runs. Only the default branch saves it.
+    default: "true"
   min-proved:
     description: With prove, fail when fewer properties than this are proved.
     default: ""
@@ -88,15 +91,34 @@ runs:
       env:
         PACKAGE_PATH: ${{ inputs.path }}
         ACTION_PATH: ${{ github.action_path }}
+        RUNNER_OS_NAME: ${{ runner.os }}
       # The path written to GITHUB_PATH is rtly's own folder, no input reaches it.
       run: bash "$ACTION_PATH/scripts/toolchain.sh" # zizmor: ignore[github-env]
-    - name: Cache the Bazel output
-      if: inputs.prove == 'true'
+    # Only a run of the default branch's own code saves, so pull_request_target never does.
+    - name: Restore and save the Bazel cache
+      if: >-
+        inputs.prove == 'true' && inputs.cache == 'true' &&
+        github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+        (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.cache/rtly-bazel
-        key: rtly-bazel-${{ runner.os }}-${{ steps.toolchain.outputs.id }}-${{ github.sha }}
-        restore-keys: rtly-bazel-${{ runner.os }}-${{ steps.toolchain.outputs.id }}-
+        path: |
+          ~/.cache/rtly/bazel-disk
+          ~/.cache/rtly-bazel/repos
+        key: ${{ steps.toolchain.outputs.cache-key }}
+        restore-keys: ${{ steps.toolchain.outputs.restore-key }}
+    - name: Restore the Bazel cache
+      if: >-
+        inputs.prove == 'true' && inputs.cache == 'true' &&
+        !(github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+        (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/rtly/bazel-disk
+          ~/.cache/rtly-bazel/repos
+        key: ${{ steps.toolchain.outputs.cache-key }}
+        restore-keys: ${{ steps.toolchain.outputs.restore-key }}
     - name: Prove
       id: prove
       if: inputs.prove == 'true'
@@ -104,6 +126,7 @@ runs:
       env:
         PACKAGE_PATH: ${{ inputs.path }}
         MIN_PROVED: ${{ inputs.min-proved }}
+        CACHE: ${{ inputs.cache }}
         RATTLE_WORKSPACE: ${{ steps.toolchain.outputs.workspace }}
         ACTION_PATH: ${{ github.action_path }}
       run: bash "$ACTION_PATH/scripts/prove.sh"

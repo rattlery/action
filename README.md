@@ -20,7 +20,7 @@
 It works on forks too. The job summary lists every property and whether it is proved.
 
 ```yaml
-on: pull_request
+on: {pull_request: {}, push: {branches: [main]}}
 permissions: {contents: read}
 jobs:
   prove:
@@ -33,6 +33,8 @@ jobs:
 ```
 
 On `ubuntu-latest`, a package with 4 properties took 9 min 27 s with no cache. A rerun with the cache took 1 min 37 s.
+
+The cache is keyed on the compiler, the Bazel version and `rtly.lock`. Only a push or a manual run on the default branch saves it, so keep the `push` trigger above. One entry is about 2.2 GB of the 10 GB GitHub gives a repository. `cache: false` turns it off.
 
 ## Contract changes on pull requests
 
