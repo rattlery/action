@@ -7,7 +7,7 @@ branding:
 inputs:
   version:
     description: rtly version to install, with or without the leading v, or latest.
-    default: v0.13.1
+    default: v0.14.0
   publish:
     description: Run rtly publish after installing. Needs id-token write permission.
     default: "false"
@@ -20,6 +20,9 @@ inputs:
   min-proved:
     description: With prove, fail when fewer properties than this are proved.
     default: ""
+  contracts:
+    description: With prove on a pull request, report contract changes against the base branch.
+    default: "false"
   archive:
     description: Prebuilt archive to publish instead of a directory.
     default: ""
@@ -104,6 +107,26 @@ runs:
         RATTLE_WORKSPACE: ${{ steps.toolchain.outputs.workspace }}
         ACTION_PATH: ${{ github.action_path }}
       run: bash "$ACTION_PATH/scripts/prove.sh"
+    - name: Compare contracts
+      if: inputs.contracts == 'true' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        PACKAGE_PATH: ${{ inputs.path }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        RATTLE_WORKSPACE: ${{ steps.toolchain.outputs.workspace }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: bash "$ACTION_PATH/scripts/contracts.sh"
+    - name: Comment the contract changes
+      if: inputs.contracts == 'true' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        PACKAGE_PATH: ${{ inputs.path }}
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        PR: ${{ github.event.pull_request.number }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: bash "$ACTION_PATH/scripts/comment.sh"
     - name: Publish
       if: inputs.publish == 'true' || inputs.archive != ''
       shell: bash

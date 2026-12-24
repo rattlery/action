@@ -8,3 +8,4 @@ gate:
 	uvx typos@1.50.3 --config .config/typos.toml
 	bash tests/publish_test.sh
 	bash tests/prove_test.sh
+	bash tests/contracts_test.sh

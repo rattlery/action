@@ -27,12 +27,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.4.3
+      - uses: rattlery/action@v0.5.0
         with:
           prove: true
 ```
 
 On `ubuntu-latest`, a package with 4 properties took 9 min 27 s with no cache. A rerun with the cache took 1 min 37 s.
+
+## Contract changes on pull requests
+
+The job summary and one comment list what got weaker, stronger, new or gone against the base branch, and which dependency updates change a contract. The comment needs the line `pull-requests: write` under `permissions`. Without it the job passes and the summary still has the report. It never fails the job. Pull requests from forks get the summary only.
+
+```yaml
+on: pull_request
+permissions: {contents: read, pull-requests: write}
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: rattlery/action@v0.5.0
+        with:
+          prove: true
+          contracts: true
+```
 
 ## Publish
 
@@ -46,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.4.3
+      - uses: rattlery/action@v0.5.0
       - run: |
           rtly toolchain install
           echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
