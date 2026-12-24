@@ -36,6 +36,27 @@ On `ubuntu-latest`, a package with 4 properties took 9 min 27 s with no cache. A
 
 The cache is keyed on the compiler, the Bazel version and `rtly.lock`. Only a push or a manual run on the default branch saves it, so keep the `push` trigger above. One entry is about 2.2 GB of the 10 GB GitHub gives a repository. `cache: false` turns it off.
 
+## Run your own bazel steps
+
+`toolchain: true` makes `bazel` in the later steps of the job use the Rattle toolchain. `MODULE.bazel` stays as it is, also when it points rattle at a folder on your own machine. It needs rtly 0.18.0 or newer. The cache works as it does for `prove`.
+
+The settings go into `user.bazelrc` in your project when `.bazelrc` has `try-import %workspace%/user.bazelrc`. Otherwise they go into `~/.bazelrc`, and then any other Bazel project built in the same job fails. Add that line if you have one.
+
+```yaml
+on: {pull_request: {}, push: {branches: [main]}}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: rattlery/action@v0.6.0
+        with:
+          version: v0.18.0
+          toolchain: true
+      - run: bazel test //...
+```
+
 ## Contract changes on pull requests
 
 The job summary and one comment per package name the package and the commit. They list what got weaker, stronger, new or gone against the base branch. They also list changed contract texts to check, and dependency updates that change a contract.

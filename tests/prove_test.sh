@@ -14,6 +14,11 @@ printf '#!/usr/bin/env bash\necho "$*" >>"%s/bazel.log"\n' "$tmp" >"$tmp/bin/baz
 cat >"$tmp/bin/rtly" <<EOF
 #!/usr/bin/env bash
 if [ "\$1" = toolchain ]; then
+  if [ "\$3" = --help ]; then
+    echo "Usage: rtly toolchain install [--json] \${OLD:-[--bazelrc <file>]}"
+    exit 0
+  fi
+  echo "\$*" >"$tmp/toolchain.args"
   echo '{"dir":"$tmp/tc","bin":"$tmp/tc/bin","workspace":"$tmp/tc/src/rattle"}'
   exit 0
 fi
@@ -73,6 +78,51 @@ env PACKAGE_PATH="$tmp/proj/pkg" GITHUB_PATH="$tmp/path" GITHUB_OUTPUT="$tmp/loc
 check "cache-key=rtly-bazel-Linux-tc-8.5.0-$(sha256sum "$tmp/proj/rtly.lock" | cut -c1-16)" \
   "$(tail -n 1 "$tmp/locked")" project-key
 rm "$tmp/proj/.bazelversion" "$tmp/proj/rtly.lock"
+
+mkdir -p "$tmp/home"
+printf 'build --jobs=2' >"$tmp/home/.bazelrc"
+job() {
+  : >"$tmp/env"
+  env -u USE_BAZEL_VERSION HOME="$tmp/home" PACKAGE_PATH="$tmp/proj/pkg" GITHUB_PATH="$tmp/path" \
+    GITHUB_OUTPUT="$tmp/job" GITHUB_ENV="$tmp/env" TOOLCHAIN=true "$@" bash "$here/scripts/toolchain.sh" >"$tmp/job.out" 2>&1
+  echo $?
+}
+ours() { grep ' # rattlery-action$' "$tmp/home/.bazelrc" | paste -sd'|'; }
+lines="common --disk_cache=$tmp/home/.cache/rtly-bazel/disk # rattlery-action"
+lines+="|common --repository_cache=$tmp/home/.cache/rtly-bazel/repos # rattlery-action"
+check 0 "$(job)" job-toolchain
+check "toolchain install --json --bazelrc $tmp/home/.bazelrc" "$(cat "$tmp/toolchain.args")" job-bazelrc
+check "$lines" "$(ours)" job-cache-lines
+check "build --jobs=2" "$(head -n 1 "$tmp/home/.bazelrc")" job-keeps-rc
+check USE_BAZEL_VERSION=9.3.1 "$(cat "$tmp/env")" job-bazel-version
+check 0 "$(job)" job-again
+check "$lines" "$(ours)" job-no-duplicates
+echo 8.5.0 >"$tmp/proj/.bazelversion"
+check 0 "$(job CACHE=false)" job-cache-off
+check "" "$(ours)" job-cache-off-lines
+check "" "$(cat "$tmp/env")" job-own-bazel-version
+rm "$tmp/proj/.bazelversion"
+check 1 "$(job OLD=old)" job-old-rtly
+check "toolchain: true needs rtly 0.18.0 or newer: set the version input to v0.18.0 or later" \
+  "$(cat "$tmp/job.out")" job-old-rtly-line
+said="No user.bazelrc is read by the project's .bazelrc, so ~/.bazelrc is used, for every bazel project in this job."
+job >/dev/null
+check 1 "$(grep -cxF "$said" "$tmp/job.out")" job-says-home
+rm "$tmp/home/.bazelrc"
+for import in 'try-import %workspace%/user.bazelrc' 'import "%workspace%/user.bazelrc"'; do
+  printf '%s\r\n' "$import" >"$tmp/proj/.bazelrc"
+  check 0 "$(job)" "job-project $import"
+  check "toolchain install --json --bazelrc $tmp/proj/user.bazelrc" "$(cat "$tmp/toolchain.args")" "job-project-rc $import"
+  check 2 "$(grep -c rattlery-action "$tmp/proj/user.bazelrc")" "job-project-lines $import"
+  check 0 "$(grep -cxF "$said" "$tmp/job.out")" "job-project-quiet $import"
+done
+check no "$([ -s "$tmp/home/.bazelrc" ] && echo yes || echo no)" job-home-untouched
+echo '# try-import %workspace%/user.bazelrc' >"$tmp/proj/.bazelrc"
+job >/dev/null
+check "toolchain install --json --bazelrc $tmp/home/.bazelrc" "$(cat "$tmp/toolchain.args")" job-commented-import
+rm "$tmp/proj/.bazelrc" "$tmp/proj/user.bazelrc"
+env HOME="$tmp/home" PACKAGE_PATH="$tmp/proj" GITHUB_PATH="$tmp/path" GITHUB_OUTPUT="$tmp/job" bash "$here/scripts/toolchain.sh"
+check "toolchain install --json" "$(cat "$tmp/toolchain.args")" prove-only-leaves-rc
 check yes "$([ -f "$tmp/tc/src/rattle/build/rattle" ] && echo yes)" compiler-placed
 
 check 0 "$(status)" passes

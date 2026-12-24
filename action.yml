@@ -17,8 +17,13 @@ inputs:
   prove:
     description: Build and prove the package without publishing. Needs no id-token permission.
     default: "false"
+  toolchain:
+    description: >-
+      Make bazel in later steps of the job use the Rattle toolchain, without changing MODULE.bazel.
+      Needs rtly 0.18.0 or newer.
+    default: "false"
   cache:
-    description: With prove, keep the Bazel disk cache between runs. Only the default branch saves it.
+    description: With prove or toolchain, keep the Bazel disk cache between runs. Only the default branch saves it.
     default: "true"
   min-proved:
     description: With prove, fail when fewer properties than this are proved.
@@ -86,10 +91,12 @@ runs:
         echo "$RTLY_INSTALL" >> "$GITHUB_PATH"
     - name: Install the toolchain
       id: toolchain
-      if: inputs.prove == 'true'
+      if: inputs.prove == 'true' || inputs.toolchain == 'true'
       shell: bash
       env:
         PACKAGE_PATH: ${{ inputs.path }}
+        TOOLCHAIN: ${{ inputs.toolchain }}
+        CACHE: ${{ inputs.cache }}
         ACTION_PATH: ${{ github.action_path }}
         RUNNER_OS_NAME: ${{ runner.os }}
       # The path written to GITHUB_PATH is rtly's own folder, no input reaches it.
@@ -97,7 +104,7 @@ runs:
     # Only a run of the default branch's own code saves, so pull_request_target never does.
     - name: Restore and save the Bazel cache
       if: >-
-        inputs.prove == 'true' && inputs.cache == 'true' &&
+        (inputs.prove == 'true' || inputs.toolchain == 'true') && inputs.cache == 'true' &&
         github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
         (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -109,7 +116,7 @@ runs:
         restore-keys: ${{ steps.toolchain.outputs.restore-key }}
     - name: Restore the Bazel cache
       if: >-
-        inputs.prove == 'true' && inputs.cache == 'true' &&
+        (inputs.prove == 'true' || inputs.toolchain == 'true') && inputs.cache == 'true' &&
         !(github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
         (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
