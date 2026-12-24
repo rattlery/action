@@ -1,6 +1,6 @@
 # action
 
-The GitHub Action that publishes a Rattle package from CI without a secret. A composite action: it downloads rtly from its GitHub release, verifies checksums.txt with its build attestation and the archive against checksums.txt, and optionally proves the package or runs `rtly publish`.
+The GitHub Action that publishes a Rattle package from CI without a secret. A composite action: it downloads rtly from its GitHub release, verifies checksums.txt with its build attestation and the archive against checksums.txt, and optionally proves the package or runs `rtly publish`. On a pull request it can report contract changes.
 
 ## Where things are
 
