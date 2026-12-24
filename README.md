@@ -38,7 +38,7 @@ The cache is keyed on the compiler, the Bazel version and `rtly.lock`. Only a pu
 
 ## Run your own bazel steps
 
-`toolchain: true` makes `bazel` in the later steps of the job use the Rattle toolchain. `MODULE.bazel` stays as it is, also when it points rattle at a folder on your own machine. It needs rtly 0.18.0 or newer. The cache works as it does for `prove`.
+`toolchain: true` makes `bazel` in the later steps of the job use the Rattle toolchain. `MODULE.bazel` stays as it is, also when it points rattle at a folder on your own machine. It needs rtly 0.16.0 or newer. The cache works as it does for `prove`.
 
 The settings live in the job's temporary folder, and a small `bazel` first on `PATH` reads them. Call `bazel` or `bazelisk` by name, not by its full path. Your project and `~/.bazelrc` are not changed. Any other Bazel project built later in the same job fails. If you install Bazel yourself, do it before this action.
 
@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: rattlery/action@v0.6.0
         with:
-          version: v0.18.0
+          version: v0.16.0
           toolchain: true
       - run: bazel test //...
 ```

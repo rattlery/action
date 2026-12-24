@@ -125,11 +125,11 @@ check 0 "$(job)" job-own-bazel
 check "" "$(cat "$tmp/env")" job-own-bazel-version
 rm "$tmp/proj/.bazelversion" "$tmp/proj/.bazelrc"
 check 1 "$(job OLD=old)" job-old-rtly
-check "toolchain: true needs rtly 0.18.0 or newer: set the version input to v0.18.0 or later" \
+check "toolchain: true needs rtly 0.16.0 or newer: set the version input to v0.16.0 or later" \
   "$(cat "$tmp/job.out")" job-old-rtly-line
 env HOME="$tmp/home" PACKAGE_PATH="$tmp/proj" GITHUB_PATH="$tmp/path" GITHUB_OUTPUT="$tmp/job" bash "$here/scripts/toolchain.sh"
 check "toolchain install --json" "$(cat "$tmp/toolchain.args")" prove-only-leaves-rc
-# REAL_RTLY names an rtly 0.18.0 or newer, which downloads the toolchain from the hub.
+# REAL_RTLY names an rtly 0.16.0 or newer, which downloads the toolchain from the hub.
 if [ -n "${REAL_RTLY:-}" ]; then
   mkdir -p "$tmp/real" "$tmp/realhome"
   ln -s "$REAL_RTLY" "$tmp/real/rtly"

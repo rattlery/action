@@ -20,7 +20,7 @@ inputs:
   toolchain:
     description: >-
       Make bazel in later steps of the job use the Rattle toolchain, without changing MODULE.bazel.
-      Needs rtly 0.18.0 or newer.
+      Needs rtly 0.16.0 or newer.
     default: "false"
   cache:
     description: With prove or toolchain, keep the Bazel disk cache between runs. Only the default branch saves it.

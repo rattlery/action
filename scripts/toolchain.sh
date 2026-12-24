@@ -17,7 +17,7 @@ args=(--json)
 pin=
 if [ "$toolchain" = true ]; then
   if [[ $(rtly toolchain install --help 2>/dev/null || true) != *--bazelrc* ]]; then
-    echo "toolchain: true needs rtly 0.18.0 or newer: set the version input to v0.18.0 or later" >&2
+    echo "toolchain: true needs rtly 0.16.0 or newer: set the version input to v0.16.0 or later" >&2
     exit 1
   fi
   if ! command -v bazel >/dev/null; then
