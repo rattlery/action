@@ -50,7 +50,7 @@ if [ "${CACHE:-true}" = true ] && real=$(command -v bazel); then
 #!/usr/bin/env bash
 case " \$* " in
   *" build "* | *" test "*)
-    exec "$real" "\$@" "--disk_cache=$HOME/.cache/rtly/bazel-disk" "--repository_cache=$HOME/.cache/rtly-bazel/repos"
+    exec "$real" "\$@" "--disk_cache=$HOME/.cache/rtly-bazel/disk" "--repository_cache=$HOME/.cache/rtly-bazel/repos"
     ;;
 esac
 exec "$real" "\$@"

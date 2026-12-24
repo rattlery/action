@@ -87,6 +87,9 @@ check 1 "$(grep -c '"other"' "$tmp/seen.bazel")" other-override-kept
 check "$module" "$(cat "$tmp/proj/MODULE.bazel")" restored
 check 9.3.1 "$(cat "$tmp/version")" bazel-version
 check 1 "$(grep -c -- '//pkg --disk_cache=' "$tmp/bazel.log")" cached-build
+# A self-hosted runner's user has a cache of their own, which must never be uploaded.
+check 1 "$(grep -c -- "--disk_cache=$HOME/.cache/rtly-bazel/disk " "$tmp/bazel.log")" action-only-disk-cache
+check 0 "$(grep -c -- '.cache/rtly/' "$here/action.yml")" uploads-only-its-own
 check 1 "$(grep -cx shutdown "$tmp/bazel.log")" other-commands-untouched
 : >"$tmp/bazel.log"
 check 0 "$(status CACHE=false)" cache-off
