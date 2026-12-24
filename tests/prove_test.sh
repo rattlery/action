@@ -19,6 +19,7 @@ if [ "\$1" = toolchain ]; then
     exit 0
   fi
   echo "\$*" >"$tmp/toolchain.args"
+  echo "\$HOME" >"$tmp/toolchain.home"
   # Like rtly, a reply with a warning is laid out over several lines.
   if [[ " \$* " == *" --bazelrc "* ]]; then
     printf '{\n  "bin": "$tmp/tc/bin",\n  "dir": "$tmp/tc",\n  "warnings": [\n    "outside"\n  ],\n  "workspace": "$tmp/tc/src/rattle"\n}\n'
@@ -75,7 +76,7 @@ env PACKAGE_PATH="$tmp/proj" GITHUB_PATH="$tmp/path" GITHUB_OUTPUT="$tmp/output"
 check 0 $? toolchain
 check "$tmp/tc/bin" "$(cat "$tmp/path")" toolchain-path
 prefix=rtly-bazel-Linux-tc-9.3.1-
-check "workspace=$tmp/tc/src/rattle restore-key=$prefix cache-key=${prefix}none" \
+check "workspace=$tmp/tc/src/rattle restore-key=$prefix cache-key=${prefix}none-$(date -u +%G%V)" \
   "$(paste -sd' ' "$tmp/output")" toolchain-output
 echo 8.5.0 >"$tmp/proj/.bazelversion"
 echo lock >"$tmp/proj/rtly.lock"
@@ -109,10 +110,17 @@ shim=$(tail -n 1 "$tmp/path")
 "$shim/bazel" test //...
 "$shim/bazel" --version
 check "--bazelrc=$(rc) test //...|--version" "$(paste -sd'|' "$tmp/bazel.log")" job-bazel-reads-rc
+for first in --strict --migrate --bisect=1..2; do
+  : >"$tmp/bazel.log"
+  "$shim/bazel" "$first" build "a b"
+  check "$first --bazelrc=$(rc) build a b" "$(cat "$tmp/bazel.log")" "job-first-flag $first"
+done
+check 1 "$(grep -c '^Do not add the try-import line above to .bazelrc' "$tmp/job.out")" job-advice
 check yes "$([ -L "$tmp/home/.bazelrc" ] && cmp -s "$tmp/linked.bazelrc" "$tmp/bazelrc.orig" && echo yes)" job-home-untouched
 check no "$([ -e "$tmp/proj/user.bazelrc" ] && echo yes || echo no)" job-project-untouched
 check 0 "$(job TOOLCHAIN=TRUE CACHE=FALSE)" job-cache-off
 check "common --disk_cache= # rattlery-action" "$(ours)" job-cache-off-lines
+check "$tmp/home" "$(cat "$tmp/toolchain.home")" job-cache-off-keeps-home
 for pin in "$tmp/proj/.bazeliskrc" "$tmp/home/.bazeliskrc"; do
   echo 'USE_BAZEL_VERSION=8.5.0' >"$pin"
   check 0 "$(job)" job-bazeliskrc
@@ -144,7 +152,7 @@ if [ -n "${REAL_RTLY:-}" ]; then
   check 0 $? real-cache-off
   check 2 "$(wc -l <<<"$got")" real-cache-off-lines
   check 0 "$(grep -c 'disk_cache=[^ ]' <<<"$got")" real-cache-off-no-disk
-  check "" "$(ls -A "$tmp/realhome")" real-cache-off-home
+  check yes "$([ -f "$tmp/realhome/.rattle/.rtly/checkpoint" ] && echo yes)" real-cache-off-home
   got=$(real)
   check 0 $? real-toolchain
   check 1 "$(grep -c -- '--override_module=rattle=.* # rtly$' <<<"$got")" real-override

@@ -34,7 +34,7 @@ jobs:
 
 On `ubuntu-latest`, a package with 4 properties took 9 min 27 s with no cache. A rerun with the cache took 1 min 37 s.
 
-The cache is keyed on the compiler, the Bazel version and `rtly.lock`. Only a push or a manual run on the default branch saves it, so keep the `push` trigger above. One entry is about 2.2 GB of the 10 GB GitHub gives a repository. `cache: false` turns it off.
+The cache is keyed on the compiler, the Bazel version and `rtly.lock`, or the week without one. Only a push or a manual run on the default branch saves it, so keep the `push` trigger above. One entry is about 2.2 GB of the 10 GB GitHub gives a repository. `cache: false` turns it off.
 
 ## Run your own bazel steps
 
@@ -42,7 +42,7 @@ The cache is keyed on the compiler, the Bazel version and `rtly.lock`. Only a pu
 
 The settings live in the job's temporary folder, and a small `bazel` first on `PATH` reads them. Call `bazel` or `bazelisk` by name, not by its full path. Your project and `~/.bazelrc` are not changed. Any other Bazel project built later in the same job fails. If you install Bazel yourself, do it before this action.
 
-A self-hosted runner keeps the toolchain in `~/.rattle` and the cache in `~/.cache/rtly-bazel`. With `cache: false`, the toolchain goes to the temporary folder and is downloaded in every job.
+A self-hosted runner keeps the toolchain in `~/.rattle` and the cache in `~/.cache/rtly-bazel`. `cache: false` turns only the cache off.
 
 ```yaml
 on: {pull_request: {}, push: {branches: [main]}}

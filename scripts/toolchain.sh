@@ -39,10 +39,8 @@ if [ "$toolchain" = true ]; then
     printf 'common %s # rattlery-action\n' "--disk_cache=$HOME/.cache/rtly-bazel/disk" \
       "--repository_cache=$HOME/.cache/rtly-bazel/repos" >"$rc"
   else
-    # An empty disk cache stops rtly adding a lasting one, and HOME keeps its downloads in the job's folder.
+    # An empty disk cache stops rtly adding a lasting one.
     echo 'common --disk_cache= # rattlery-action' >"$rc"
-    export HOME=$shim/home
-    mkdir "$HOME"
   fi
   args+=(--bazelrc "$rc")
 fi
@@ -58,13 +56,13 @@ jq -er .bin <<<"$out" >>"$GITHUB_PATH"
 if [ "$toolchain" = true ]; then
   for name in bazel bazelisk; do
     real=$(command -v "$name") || continue
-    # Bazel takes --version only as its first argument.
-    printf '#!/usr/bin/env bash\n[ "${1:-}" != --version ] || exec %q --version\nexec %q --bazelrc=%q "$@"\n' \
-      "$real" "$real" "$rc" >"$shim/$name"
+    # Bazel takes --version, and Bazelisk its own flags, only as the first argument.
+    printf '#!/usr/bin/env bash\n[ "${1:-}" != --version ] || exec %q --version\ncase ${1:-} in --strict | --migrate | --bisect=*) exec %q "$1" --bazelrc=%q "${@:2}" ;; esac\nexec %q --bazelrc=%q "$@"\n' \
+      "$real" "$real" "$rc" "$real" "$rc" >"$shim/$name"
     chmod +x "$shim/$name"
   done
   echo "$shim" >>"$GITHUB_PATH"
-  echo "bazel in later steps of this job already reads that file, so add nothing to .bazelrc."
+  echo "Do not add the try-import line above to .bazelrc: bazel in later steps of this job already reads that file."
 fi
 
 version=$(above .bazelversion) || version=$workspace/.bazelversion
@@ -78,7 +76,8 @@ elif [ -f "$version" ]; then
     echo "USE_BAZEL_VERSION=$bazel" >>"$GITHUB_ENV"
   fi
 fi
-lock=none
+# Without a lock the week is the key, since GitHub never overwrites a saved entry.
+lock=none-$(date -u +%G%V)
 if file=$(above rtly.lock); then
   lock=$(sha256sum "$file" | cut -c1-16)
 fi
