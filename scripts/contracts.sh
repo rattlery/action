@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(dirname "${BASH_SOURCE[0]}")
+. "$here/package.sh"
 report=$RUNNER_TEMP/contracts.md
 work=$RUNNER_TEMP/contracts
 rm -rf "$report" "$work"
@@ -10,9 +11,11 @@ render() {
     def kind:
       if .text | startswith("new property ") then "New"
       elif .text | test(": [a-z]+ before, now missing$") then "Gone"
+      elif .text | test("^[^\n]*: (says|statement|scope|covers) changed, check it is not weaker\n")
+        then "Changed, please check"
       elif .weaker then "Weaker"
       else "Stronger or no weaker" end;
-    ["Weaker", "Gone", "Stronger or no weaker", "New"][] as $kind
+    ["Weaker", "Gone", "Changed, please check", "Stronger or no weaker", "New"][] as $kind
     | [.changes[] | select(kind == $kind and (kind != "New" or $new))]
     | select(length > 0)
     | $kind, (.[] | "- " + (.text | @html))'
@@ -84,7 +87,7 @@ compare() {
   git -C "$pkg" worktree add -q --force --detach "$work/tree" "$BASE_SHA"
   base=$work/tree/$prefix
   {
-    printf '## Contract changes against the base branch\n\n'
+    printf '## Contract changes in %s at %s, against the base branch\n\n' "$title" "$commit"
     own "$pkg" "$base"
     dependencies "$pkg" "$base"
   } >"$work/report.md"
