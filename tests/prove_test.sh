@@ -89,6 +89,8 @@ mkdir -p "$tmp/home"
 printf 'build --jobs=2 \\' >"$tmp/linked.bazelrc"
 ln -s "$tmp/linked.bazelrc" "$tmp/home/.bazelrc"
 cp "$tmp/linked.bazelrc" "$tmp/bazelrc.orig"
+linked() { if [ -L "$tmp/home/.bazelrc" ]; then echo link; else echo copy; fi; }
+link=$(linked)
 echo 'try-import %workspace%/user.bazelrc' >"$tmp/proj/.bazelrc"
 job() {
   : >"$tmp/env"
@@ -116,7 +118,8 @@ for first in --strict --migrate --bisect=1..2; do
   check "$first --bazelrc=$(rc) build a b" "$(cat "$tmp/bazel.log")" "job-first-flag $first"
 done
 check 1 "$(grep -c '^Do not add the try-import line above to .bazelrc' "$tmp/job.out")" job-advice
-check yes "$([ -L "$tmp/home/.bazelrc" ] && cmp -s "$tmp/linked.bazelrc" "$tmp/bazelrc.orig" && echo yes)" job-home-untouched
+check "$link" "$(linked)" job-home-is-same-link
+check yes "$(cmp -s "$tmp/home/.bazelrc" "$tmp/bazelrc.orig" && cmp -s "$tmp/linked.bazelrc" "$tmp/bazelrc.orig" && echo yes)" job-home-untouched
 check no "$([ -e "$tmp/proj/user.bazelrc" ] && echo yes || echo no)" job-project-untouched
 check 0 "$(job TOOLCHAIN=TRUE CACHE=FALSE)" job-cache-off
 check "common --disk_cache= # rattlery-action" "$(ours)" job-cache-off-lines
