@@ -27,14 +27,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.5.0
+      - uses: rattlery/action@v0.6.0
         with:
           prove: true
 ```
 
 On `ubuntu-latest`, a package with 4 properties took 9 min 27 s with no cache. A rerun with the cache took 1 min 37 s.
 
-The cache is keyed on the compiler, the Bazel version and `rtly.lock`. Only a push or a manual run on the default branch saves it, so keep the `push` trigger above. One entry is about 2.2 GB of the 10 GB GitHub gives a repository. `cache: false` turns it off.
+The cache is keyed on the compiler, the Bazel version and `rtly.lock`. A project with no `rtly.lock` gets a new cache each week. Only a push or a manual run on the default branch saves it, so keep the `push` trigger above. One entry is about 2.2 GB of the 10 GB GitHub gives a repository. `cache: false` turns it off.
+
+## Run your own bazel steps
+
+`toolchain: true` makes `bazel` in the later steps of the job use the Rattle toolchain. `MODULE.bazel` stays as it is, also when it points rattle at a folder on your own machine. It needs rtly 0.16.0 or newer. The cache works as it does for `prove`.
+
+The settings live in the job's temporary folder, and a small `bazel` first on `PATH` reads them. Call `bazel` or `bazelisk` by name, not by its full path. Your project and `~/.bazelrc` are not changed. Any other Bazel project built later in the same job fails. If you install Bazel yourself, do it before this action.
+
+A self-hosted runner keeps the toolchain in `~/.rattle` and the cache in `~/.cache/rtly-bazel`. `cache: false` turns only the cache off.
+
+```yaml
+on: {pull_request: {}, push: {branches: [main]}}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: rattlery/action@v0.6.0
+        with:
+          toolchain: true
+      - run: bazel test //...
+```
 
 ## Contract changes on pull requests
 
@@ -50,7 +72,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.5.0
+      - uses: rattlery/action@v0.6.0
         with:
           prove: true
           contracts: true
@@ -68,7 +90,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.5.0
+      - uses: rattlery/action@v0.6.0
       - run: |
           rtly toolchain install
           echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
