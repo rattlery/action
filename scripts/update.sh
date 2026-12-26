@@ -66,6 +66,7 @@ change() {
   mkdir -p "$work/out/files"
   echo "$list" >"$work/out/packages"
   contracts "$list" >"$work/out/contracts"
+  truncate -s '<200000' "$work/out/contracts"
   for name in "${files[@]}"; do
     if [ -f "$pkg/$name" ] && [ ! -L "$pkg/$name" ] &&
       [ -n "$(git -C "$pkg" status --porcelain --untracked-files=all -- "$name")" ]; then
@@ -84,7 +85,7 @@ check() {
   if RUNNER_TEMP="$work/run" PACKAGE_PATH="$pkg" GITHUB_OUTPUT=/dev/null GITHUB_STEP_SUMMARY=/dev/null \
     MIN_PROVED=0 bash "$here/prove.sh" >"$log" 2>&1; then
     outcome=built
-  elif grep -q 'no rattle_library' "$log"; then
+  elif grep -qE 'no rattle_library( to claim|$)' "$log"; then
     outcome=nolibrary
   fi
   cat "$log"
@@ -147,9 +148,9 @@ verdict() {
       if [ "$total" = 0 ]; then
         echo "**The proofs were not checked:** rtly reported no claimed property here, so there was nothing to prove."
       elif [ "$total" = "$proved" ] && jq -e '.unproved == []' <<<"$json" >/dev/null; then
-        echo "**The proofs passed:** $proved of $total properties proved on the runner."
+        echo "**The job that ran these packages reports $proved of $total properties proved.** Your own CI is the check."
       else
-        echo "**The build passed, but not everything is proved:** $proved of $total properties proved."
+        echo "**The job that ran these packages reports a build, but not everything proved:** $proved of $total properties."
       fi
       if jq -e '.unproved != []' <<<"$json" >/dev/null; then
         printf '\n<pre>\n'
@@ -191,7 +192,7 @@ report() {
     echo "None found in the updated packages."
   fi
   printf '\n---\n\nOpened by the [update workflow](%s). Nothing merges it for you. ' "$RUN_URL"
-  echo "Your other workflows do not start on it: close and reopen it to run them."
+  echo "Your pull request workflows wait until someone with write access selects Approve workflows to run."
 }
 
 remote() {
@@ -208,7 +209,7 @@ commit() {
   top=$(git -C "$pkg" rev-parse --show-toplevel)
   for name in "${files[@]}"; do
     [ -f "$in/files/$name" ] || continue
-    blob=$(git -C "$top" hash-object -w --no-filters --stdin <"$in/files/$name")
+    blob=$(git -C "$top" hash-object -w --path="$prefix$name" --stdin <"$in/files/$name")
     git -C "$top" update-index --add --cacheinfo "100644,$blob,$prefix$name"
   done
   GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="$bot" \
@@ -217,7 +218,10 @@ commit() {
 }
 
 publish() {
-  local in=$work/in marker versions closed head made number json out title
+  local in=$work/in marker versions closed head made number json out title default
+  default=$(gh api "repos/$REPO" --jq .default_branch | tr -d '\r')
+  [ "$BASE_BRANCH" = "$default" ] ||
+    refused "Run this workflow on $default. From another branch, that branch would end up in the pull request."
   accept "$in"
   versions=$(while read -r name old new; do
     if listed "$name" "$old" "$new"; then echo "$name $new"; fi
@@ -237,13 +241,13 @@ publish() {
     remote fetch -q --depth=1 origin "$head"
     # An amend or rebase keeps the author, never the committer.
     if [ "$(git -C "$pkg" log -1 --format='%ce|%ae|%s' "$head")" != "$bot|$bot|$subject" ]; then
-      echo "::warning::$branch has a commit from someone else, so it was left as it is. Merge or delete it to get new updates."
+      echo "::warning::$branch has a commit from someone else, so it was left as it is. Delete the branch to get new updates, after merging it if you want that commit."
       return
     fi
   fi
   made=$(commit "$in")
   remote push -q --force-with-lease="refs/heads/$branch:$head" origin "$made:refs/heads/$branch" ||
-    refused "Could not push $branch: give the job contents: write."
+    refused "Could not push $branch: see the error above. A ruleset may forbid it, or the job lacks contents: write."
   number=$(pulls open | jq -r '.[0].number // empty' | tr -d '\r')
   title="Update Rattle packages${slug:+ in $slug}"
   json=$(jq -Rs --arg title "$title" '{title: $title, body: .}' "$work/body.md")

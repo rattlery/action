@@ -1,6 +1,6 @@
 # Keep your packages up to date
 
-Save this as `.github/workflows/rtly-update.yml`. Once a week, and when you run it by hand, it runs `rtly update --latest`. When a version changed it opens one pull request, or updates the one already open. The pull request starts with the result of the proof check, then lists old and new versions and changed contracts. Nothing merges it for you.
+Commit `rtly.lock` first. Save this as `.github/workflows/rtly-update.yml`. Once a week, and when you run it by hand, it runs `rtly update --latest`. When a version changed it opens one pull request, or updates the one already open. The pull request starts with the result of the proof check, then lists old and new versions and changed contracts. Nothing merges it for you.
 
 ```yaml
 name: rtly update
@@ -18,12 +18,17 @@ jobs:
     uses: rattlery/action/.github/workflows/update.yml@v0.7.0
 ```
 
-In your repository, turn on "Allow GitHub Actions to create and approve pull requests" under Settings, Actions, General. An organisation may have to allow it first.
+In your repository, turn on "Allow GitHub Actions to create and approve pull requests" under Settings, Actions, General. An organisation may have to allow it first. Then run the workflow once by hand to check it.
 
-The new packages build in a job that can only read. A second job, which runs none of their code, opens the pull request. The proof result comes from the first job.
+`--latest` takes the newest version of every package, past the ranges and pins in `rtly.toml`, and rewrites them. There is no waiting period.
+
+New package code runs unattended and can read your repository, which matters for a private one. A hostile version can fake the proof result, so your own CI is the check.
+
+The new packages build in a job that can only read. A second job, which runs none of their code, opens the pull request. The proof result comes from the first job. Run the workflow on the default branch only.
 
 - A branch with your own commit on it is left alone.
 - A pull request you close is not opened again for the same versions.
-- Your other workflows do not start on the pull request, so close and reopen it to run them.
+- Your pull request workflows wait until someone with write access selects "Approve workflows to run".
+- If the branch holds your own commit, delete the branch to get new updates.
 - GitHub pauses schedules in a public repository after 60 days without activity.
 - For a package below the root, add `with: {path: the/folder}` under `uses`.

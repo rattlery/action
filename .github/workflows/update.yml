@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    # New package code runs here, and permissions do not limit cache writes.
+    cache-mode: read
     outputs:
       artifact: ${{ steps.update.outputs.update-artifact }}
       verdict: ${{ steps.update.outputs.update-verdict }}
