@@ -163,6 +163,18 @@ if [ -n "${REAL_RTLY:-}" ]; then
 fi
 check yes "$([ -f "$tmp/tc/src/rattle/build/rattle" ] && echo yes)" compiler-placed
 
+memory() {
+  echo "MemTotal: $1 kB" >"$tmp/meminfo"
+  env HOME="$tmp/mem" MEMINFO="$tmp/meminfo" "${@:2}" bash "$here/scripts/memory.sh"
+}
+warning="::warning::This machine has 7.6 GB of memory and proving the standard library needs about 16 GB,"
+warning+=" so GitHub may cut the job off. Use a runner with 16 GB, or a public repository."
+check "$warning" "$(memory 8000000)" memory-low
+check "" "$(memory 16000000)" memory-enough
+mkdir -p "$tmp/mem/.cache/rtly-bazel/disk/ac"
+check "" "$(memory 8000000)" memory-cache-restored
+check "$warning" "$(memory 8000000 CACHE=false)" memory-cache-off
+
 check 0 "$(status)" passes
 check "1 of 2 properties proved" "$(head -n 1 "$tmp/run/out")" count
 check '## Rattle proofs|1 of 2 properties proved|- `b` (assumed)|- unproved module `m`|- `a` (proved)' \

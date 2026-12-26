@@ -82,6 +82,8 @@ change() {
 check() {
   local outcome=failed claims=$work/run/claims.json log=$work/proof.log
   mkdir -p "$work/run"
+  # Before the log is captured: a job that GitHub cuts off never prints it.
+  bash "$here/memory.sh"
   if RUNNER_TEMP="$work/run" PACKAGE_PATH="$pkg" GITHUB_OUTPUT=/dev/null GITHUB_STEP_SUMMARY=/dev/null \
     MIN_PROVED=0 bash "$here/prove.sh" >"$log" 2>&1; then
     outcome=built

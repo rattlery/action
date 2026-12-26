@@ -139,6 +139,13 @@ runs:
           ~/.cache/rtly-bazel/repos
         key: ${{ steps.toolchain.outputs.cache-key }}
         restore-keys: ${{ steps.toolchain.outputs.restore-key }}
+    - name: Check the memory
+      if: inputs.prove == 'true' || (inputs.publish == 'true' && inputs.archive == '')
+      shell: bash
+      env:
+        CACHE: ${{ inputs.cache }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: bash "$ACTION_PATH/scripts/memory.sh"
     - name: Prove
       id: prove
       if: inputs.prove == 'true'
