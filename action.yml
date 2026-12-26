@@ -31,6 +31,11 @@ inputs:
   contracts:
     description: With prove on a pull request, report contract changes against the base branch.
     default: "false"
+  update:
+    description: >-
+      Run rtly update --latest, check the proofs and open or update one pull request.
+      Needs contents and pull-requests write permission.
+    default: "false"
   archive:
     description: Prebuilt archive to publish instead of a directory.
     default: ""
@@ -91,7 +96,7 @@ runs:
         echo "$RTLY_INSTALL" >> "$GITHUB_PATH"
     - name: Install the toolchain
       id: toolchain
-      if: inputs.prove == 'true' || inputs.toolchain == 'true'
+      if: inputs.prove == 'true' || inputs.toolchain == 'true' || inputs.update == 'true'
       shell: bash
       env:
         PACKAGE_PATH: ${{ inputs.path }}
@@ -101,10 +106,11 @@ runs:
         RUNNER_OS_NAME: ${{ runner.os }}
       # The path written to GITHUB_PATH is rtly's own folder, no input reaches it.
       run: bash "$ACTION_PATH/scripts/toolchain.sh" # zizmor: ignore[github-env]
-    # Only a run of the default branch's own code saves, so pull_request_target never does.
+    # Only a run of the default branch's own code saves, so pull_request_target and update never do.
     - name: Restore and save the Bazel cache
       if: >-
-        (inputs.prove == 'true' || inputs.toolchain == 'true') && inputs.cache == 'true' &&
+        (inputs.prove == 'true' || inputs.toolchain == 'true') && inputs.update != 'true' &&
+        inputs.cache == 'true' &&
         github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
         (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -116,8 +122,9 @@ runs:
         restore-keys: ${{ steps.toolchain.outputs.restore-key }}
     - name: Restore the Bazel cache
       if: >-
-        (inputs.prove == 'true' || inputs.toolchain == 'true') && inputs.cache == 'true' &&
-        !(github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+        (inputs.prove == 'true' || inputs.toolchain == 'true' || inputs.update == 'true') &&
+        inputs.cache == 'true' && !(inputs.update != 'true' &&
+        github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
         (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -160,6 +167,28 @@ runs:
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         ACTION_PATH: ${{ github.action_path }}
       run: bash "$ACTION_PATH/scripts/comment.sh"
+    # The new packages build in this step, so it gets no token.
+    - name: Update the packages
+      if: inputs.update == 'true'
+      shell: bash
+      env:
+        PACKAGE_PATH: ${{ inputs.path }}
+        CACHE: ${{ inputs.cache }}
+        RATTLE_WORKSPACE: ${{ steps.toolchain.outputs.workspace }}
+        RUN_URL: >-
+          ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: bash "$ACTION_PATH/scripts/update.sh" update
+    - name: Open or update the pull request
+      if: inputs.update == 'true'
+      shell: bash
+      env:
+        PACKAGE_PATH: ${{ inputs.path }}
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        BASE_BRANCH: ${{ github.ref_name }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: bash "$ACTION_PATH/scripts/update.sh" publish
     - name: Publish
       if: inputs.publish == 'true' || inputs.archive != ''
       shell: bash

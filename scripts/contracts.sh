@@ -2,24 +2,10 @@
 set -euo pipefail
 here=$(dirname "${BASH_SOURCE[0]}")
 . "$here/package.sh"
+. "$here/diff.sh"
 report=$RUNNER_TEMP/contracts.md
 work=$RUNNER_TEMP/contracts
 rm -rf "$report" "$work"
-
-render() {
-  jq -r "$@" '
-    def kind:
-      if .text | startswith("new property ") then "New"
-      elif .text | test(": [a-z]+ before, now missing$") then "Gone"
-      elif .text | test("^[^\n]*: (says|statement|scope|covers) changed, check it is not weaker\n")
-        then "Changed, please check"
-      elif .weaker then "Weaker"
-      else "Stronger or no weaker" end;
-    ["Weaker", "Gone", "Changed, please check", "Stronger or no weaker", "New"][] as $kind
-    | [.changes[] | select(kind == $kind and (kind != "New" or $new))]
-    | select(length > 0)
-    | $kind, (.[] | "- " + (.text | @html))'
-}
 
 own() {
   local pkg=$1 base=$2 out
@@ -48,10 +34,6 @@ own() {
   fi
 }
 
-locked() {
-  (cd "$1" && rtly list --json) | jq -r '.packages[] | "\(.name) \(.version)"' | tr -d '\r'
-}
-
 dependencies() {
   local pkg=$1 base=$2 before after name new old out changes text=
   [ -d "$base" ] || return 0
@@ -62,9 +44,7 @@ dependencies() {
   while read -r name new; do
     old=$(awk -v n="$name" '$1 == n { print $2 }' <<<"$before")
     [ -n "$old" ] && [ "$old" != "$new" ] || continue
-    # The lock comes from the pull request: nothing that could be read as a flag or markup.
-    [[ $name =~ ^[a-z0-9]([a-z0-9._-]*/[a-z0-9._-]+)+$ && $old =~ ^[0-9][0-9A-Za-z.+-]*$ &&
-      $new =~ ^[0-9][0-9A-Za-z.+-]*$ ]] || continue
+    safe "$name" "$old" "$new" || continue
     if out=$(cd "$pkg" && rtly diff "$name" "$old" "$new" --json) &&
       changes=$(render --argjson new false <<<"$out"); then
       [ -z "$changes" ] || text+="$name $old to $new"$'\n'"$changes"$'\n'
