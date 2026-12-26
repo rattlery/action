@@ -1,0 +1,69 @@
+name: update
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: Folder that holds rtly.lock.
+        type: string
+        default: .
+permissions: {}
+concurrency:
+  group: rtly-update-${{ inputs.path }}
+  cancel-in-progress: false
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.update.outputs.update-artifact }}
+      verdict: ${{ steps.update.outputs.update-verdict }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .rattlery-action
+          persist-credentials: false
+      - id: update
+        uses: ./.rattlery-action # zizmor: ignore[self-repository] a checkout of this repository, not of the caller's
+        with:
+          update: true
+          path: ${{ inputs.path }}
+  # This job can write, so it runs no package code.
+  publish:
+    name: publish
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.artifact != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # pushes the update branch
+      pull-requests: write # opens the pull request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .rattlery-action
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          path: ${{ runner.temp }}/update/in
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_BRANCH: ${{ github.ref_name }}
+          PACKAGE_PATH: ${{ inputs.path }}
+          VERDICT: ${{ needs.build.outputs.verdict }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash .rattlery-action/scripts/update.sh publish

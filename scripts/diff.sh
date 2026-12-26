@@ -22,5 +22,5 @@ render() {
     ["Weaker", "Gone", "Changed, please check", "Stronger or no weaker", "New"][] as $kind
     | [.changes[] | select(kind == $kind and (kind != "New" or $new))]
     | select(length > 0)
-    | $kind, (.[] | "- " + (.text | @html))'
+    | $kind, (.[] | "- " + (.text | if $ARGS.named.raw then . else @html end))'
 }
