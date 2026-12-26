@@ -31,6 +31,8 @@ jobs:
         with: {prove: true}
 ```
 
+Proving needs about 16 GB of memory, which GitHub's standard runner has in public repositories but not in private ones (8 GB), so there set `runs-on` to a larger runner of yours, such as `runs-on: my-16gb-runner`.
+
 ## Publish
 
 `rtly init --ci` writes `rattlery.json` and a full publish workflow for you, on Windows, macOS and Linux. Then a version tag publishes, and the workflow's OIDC identity signs you in. At the hourly publish limit, rtly 0.18 and later waits up to 65 minutes unless the job sets `RTLY_WAIT_FOR_LIMIT: 0`. The short form is:

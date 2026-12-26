@@ -6,6 +6,10 @@ on:
         description: Folder that holds rtly.lock.
         type: string
         default: .
+      runner:
+        description: Runner for the job that builds and proves.
+        type: string
+        default: ubuntu-latest
 permissions: {}
 concurrency:
   group: rtly-update-${{ inputs.path }}
@@ -13,7 +17,7 @@ concurrency:
 jobs:
   build:
     name: build
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     permissions:
       contents: read
     # New package code runs here, and permissions do not limit cache writes.

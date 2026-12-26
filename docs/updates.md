@@ -18,6 +18,8 @@ jobs:
     uses: rattlery/action/.github/workflows/update.yml@v0.7.0
 ```
 
+The build job needs about 16 GB of memory, so in a private repository, where GitHub's standard runner has 8 GB, name a larger runner of yours with `with: {runner: my-16gb-runner}` under `uses`.
+
 In your repository, turn on "Allow GitHub Actions to create and approve pull requests" under Settings, Actions, General. An organisation may have to allow it first. Then run the workflow once by hand to check it.
 
 `--latest` takes the newest version of every package, past the ranges and pins in `rtly.toml`, and rewrites them. There is no waiting period.
