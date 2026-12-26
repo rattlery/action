@@ -31,6 +31,8 @@ jobs:
         with: {prove: true}
 ```
 
+Proving needs about 16 GB of memory, which GitHub's standard runner has in public repositories but not in private ones (8 GB), so there set `runs-on` to a larger runner of yours, such as `runs-on: my-16gb-runner`.
+
 ## Publish
 
 `rtly init --ci` writes `rattlery.json` and a full publish workflow for you, on Windows, macOS and Linux. Then a version tag publishes, and the workflow's OIDC identity signs you in. The short form is:
@@ -52,6 +54,7 @@ jobs:
 
 - [Your own bazel steps](docs/toolchain.md) with the Rattle toolchain: `toolchain: true`.
 - [Contract changes on pull requests](docs/contracts.md): `contracts: true`.
+- [Weekly package updates](docs/updates.md) as one pull request, with a workflow you call.
 - [A Bazel cache](docs/cache.md) between runs. `cache: false` turns it off.
 
 [All inputs](action.yml), such as `min-proved` and `path` · [Pull request labels](docs/labels.md) · [README badges](docs/badges.md) · [Docs](https://rattlery.dev/publish-actions) · [Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
