@@ -52,6 +52,7 @@ jobs:
 
 - [Your own bazel steps](docs/toolchain.md) with the Rattle toolchain: `toolchain: true`.
 - [Contract changes on pull requests](docs/contracts.md): `contracts: true`.
+- [Weekly package updates](docs/updates.md) as one pull request: `update: true`.
 - [A Bazel cache](docs/cache.md) between runs. `cache: false` turns it off.
 
 [All inputs](action.yml), such as `min-proved` and `path` · [Pull request labels](docs/labels.md) · [README badges](docs/badges.md) · [Docs](https://rattlery.dev/publish-actions) · [Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
