@@ -1,5 +1,6 @@
 paths:
   .github/workflows/update.yml:
     ignore:
-      # actionlint does not know these documented job context properties yet.
+      # actionlint does not know these documented keys and job context properties yet.
       - property "workflow_(repository|sha)" is not defined
+      - unexpected key "cache-mode" for "job" section

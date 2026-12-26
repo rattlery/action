@@ -15,11 +15,12 @@ case "$1 $2" in
     printf '{"packages":[{"name":"github.com/acme/lib","version":"%s"}]}\n' "$(cat rtly.lock)" ;;
   "update --latest")
     echo ".rtly" >.bazelignore
+    [ -z "${CRLF:-}" ] || printf '.rtly\r\n' >.bazelignore
     echo stray >stray
     [ -n "${CURRENT:-}" ] || echo 1.1.0 >rtly.lock ;;
   "diff github.com/acme/lib")
     if [ -n "${LONG:-}" ]; then
-      jq -n '{changes: [range(2000) | {text: "p\(.): says changed, check it is not weaker\n      before: <img src=x> @someone </pre>![i](http://x/y) \("a" * 40)", weaker: true}]}'
+      jq -n --argjson n "${LONG}000" '{changes: [range($n) | {text: "p\(.): says changed, check it is not weaker\n      before: <img src=x> @someone </pre>![i](http://x/y) \("a" * 40)", weaker: true}]}'
     else
       echo '{"changes":[{"text":"safe: proved before, now assumed","weaker":true}]}'
     fi ;;
@@ -35,6 +36,7 @@ case "$1 $2" in
       chmod +x "$git/hooks/pre-push"
     fi
     [ -z "${BROKEN:-}" ] || exit 1
+    [ -z "${GONE:-}" ] || { echo "there is no rattle_library //pkg:name" >&2; exit 1; }
     [ -z "${REFUSED:-}" ] || { echo "no rattle_library to claim: none" >&2; exit 1; }
     [ -z "${NOCLAIMS:-}" ] || { echo '{"properties":[],"unproved_modules":[]}'; exit 0; }
     echo '{"properties":[{"name":"ok","status":"proved"}]}' ;;
@@ -44,6 +46,7 @@ EOF
 cat >"$tmp/bin/gh" <<EOF
 #!/usr/bin/env bash
 case "\$*" in
+  "api repos/o/r --jq .default_branch") echo main ;;
   *"state=open"*) cat "$tmp/open" ;;
   *"state=closed"*) cat "$tmp/closed" ;;
   *)
@@ -139,7 +142,7 @@ check '.bazelignore,rtly.lock' "$(command git -C "$tmp/origin" diff --name-only 
 # shellcheck disable=SC2016 # the backticks are Markdown
 check 1 "$(says '- `github.com/acme/lib` 1.0.0 to 1.1.0')" versions
 check 1 "$(says 'safe: proved before, now assumed')" contracts
-check '**The proofs passed:** 1 of 1 properties proved on the runner.' "$(body | sed -n 3p)" verdict-first
+check '**The job that ran these packages reports 1 of 1 properties proved.** Your own CI is the check.' "$(body | sed -n 3p)" verdict-first
 [ -z "${SAMPLE:-}" ] || body >"$SAMPLE"
 marker=$(body | sed -n 1p)
 
@@ -186,10 +189,10 @@ VERDICT='' send
 check 1 "$(says 'the check did not finish')" no-verdict
 
 forget
-build LONG=1
+build LONG=2
 send
 check true "$(jq '.body | length < 65536' "$tmp/sent")" fits
-check '**The proofs passed:** 1 of 1 properties proved on the runner.' "$(body | sed -n 3p)" long-keeps-verdict
+check '**The job that ran these packages reports 1 of 1 properties proved.** Your own CI is the check.' "$(body | sed -n 3p)" long-keeps-verdict
 check '1 1' "$(says '<pre>') $(says '</pre>')" long-closes-pre
 check '0 0' "$(says '<img') $(says '@someone')" harmless
 
@@ -232,6 +235,60 @@ rc=0
 send DENIED=1 || rc=$?
 check 1 $rc refused
 check 1 "$(grep -c '::error::GitHub refused the pull request. In Settings, Actions, General' "$tmp/run/out")" refused-says
+
+check 1 "$(grep -c '^ *cache-mode: read$' <<<"$jobs")" build-cannot-save-caches
+
+forget
+build
+rc=0
+send BASE_BRANCH=feature || rc=$?
+check 1 $rc other-branch-refused
+check '' "$(cat "$tmp/gh.log")" other-branch-no-call
+check '' "$(command git -C "$tmp/origin" branch --list rtly/update)" other-branch-not-pushed
+
+send
+check 1 "$(says 'Approve workflows to run')" says-approval
+
+forget
+build LONG=9
+rc=0
+send || rc=$?
+check "$opened" "$(cat "$tmp/gh.log")" huge-contracts-opened
+
+forget
+build
+proof GONE=1
+send
+check '> [!WARNING]' "$(body | sed -n 3p)" missing-library-failed
+
+forget
+build
+send
+checkout person
+command git -C "$tmp/person" checkout -q rtly/update
+command git -C "$tmp/person" -c user.name=person -c user.email=p@example.com commit -q --allow-empty -m mine
+command git -C "$tmp/person" push -q origin rtly/update
+: >"$tmp/run/out"
+send
+check 1 "$(grep -c 'Delete the branch to get new updates' "$tmp/run/out")" says-delete-the-branch
+
+forget
+printf '#!/bin/sh\nexit 1\n' >"$tmp/origin/hooks/pre-receive"
+chmod +x "$tmp/origin/hooks/pre-receive"
+build
+rc=0
+send || rc=$?
+check 1 "$(grep -c 'A ruleset may forbid it' "$tmp/run/out")" refused-push-says
+rm "$tmp/origin/hooks/pre-receive"
+
+echo '.bazelignore text eol=crlf' >"$tmp/seed/.gitattributes"
+command git -C "$tmp/seed" add .gitattributes
+command git -C "$tmp/seed" -c user.name=t -c user.email=t@example.com commit -qm attributes
+command git -C "$tmp/seed" push -q "$tmp/origin" main
+forget
+build CRLF=1
+send
+check 0 "$(pushed .bazelignore | tr -cd '\r' | wc -c | tr -d ' ')" crlf-stored-as-lf
 
 check 1 "$(grep -c 'rtly update --latest' "$here/AGENTS.md")" agents-names-the-flags
 exit $fail
