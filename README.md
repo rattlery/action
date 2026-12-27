@@ -17,7 +17,7 @@
 
 ## Prove pull requests
 
-It works on forks too. The job summary lists every property and whether it is proved. Pin a tag, or a full commit SHA.
+It works on forks too. The job summary lists every property and whether it is proved. Pin a tag, or a full commit SHA. With rtly 0.19 and later, a folder without `MODULE.bazel` has no proof claims, so any `min-proved` above 0 fails there.
 
 ```yaml
 on: {pull_request: {}, push: {branches: [main]}}
@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.6.0
+      - uses: rattlery/action@v0.7.0
         with: {prove: true}
 ```
 
@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.6.0
+      - uses: rattlery/action@v0.7.0
       - run: rtly toolchain install && echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
       - run: rtly publish --yes
 ```
