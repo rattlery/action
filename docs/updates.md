@@ -1,6 +1,6 @@
 # Keep your packages up to date
 
-Commit `rtly.lock` first. Save this as `.github/workflows/rtly-update.yml`. Once a week, and when you run it by hand, it runs `rtly update --latest`. When a version changed it opens one pull request, or updates the one already open. The pull request starts with the result of the proof check, then lists old and new versions and changed contracts. Nothing merges it for you.
+Commit `rtly.lock` first. Save this as `.github/workflows/rtly-update.yml`. Once a week, and when you run it by hand, it runs `rtly update --latest`. When a version changed it opens one pull request, or updates the one already open. The pull request starts with the result of the proof check. A table then gives each package's old and new version, whether its contracts got weaker or stronger, and a link to the compare page. The changed contracts follow. Nothing merges it for you.
 
 ```yaml
 name: rtly update

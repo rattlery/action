@@ -36,15 +36,18 @@ versions() {
 }
 
 contracts() {
-  local name old new out changes
+  local name old new out changes word
   while read -r name old new; do
     [ "$old" != - ] && [ "$new" != - ] || continue
+    word=unknown
     if out=$(cd "$pkg" && rtly diff "$name" "$old" "$new" --json) &&
-      changes=$(render --argjson new false --argjson raw true <<<"$out"); then
+      changes=$(render --argjson new false --argjson raw true <<<"$out") &&
+      word=$(overall <<<"$out"); then
       [ -z "$changes" ] || printf '%s %s to %s\n%s\n' "$name" "$old" "$new" "$changes"
     else
       printf '%s %s to %s: could not be compared\n' "$name" "$old" "$new"
     fi
+    echo "$name $word" >>"$work/out/verdicts"
   done <<<"$1"
 }
 
@@ -114,7 +117,7 @@ accept() {
   while IFS= read -r -d '' path; do
     name=${path#"$in"/}
     case $name in
-      packages | contracts) ;;
+      packages | contracts | verdicts) ;;
       files/*) [[ " ${files[*]} " == *" ${name#files/} "* ]] || refused "The update holds a file it may not write." ;;
       *) refused "The update holds a file it may not write." ;;
     esac
@@ -166,25 +169,38 @@ verdict() {
   esac
 }
 
+# The verdict file is untrusted too: only these words are ever printed.
+judged() {
+  case $(awk -v n="$2" '$1 == n { print $2; exit }' "$1/verdicts" 2>/dev/null) in
+    same) echo "None weaker" ;;
+    stronger) echo "Stronger" ;;
+    weaker) echo "**Weaker**" ;;
+    check) echo "**Changed, please check**" ;;
+    *) echo "Could not compare" ;;
+  esac
+}
+
 report() {
   local in=$1 marker=$2 name old new count=0
   printf '%s\n\n' "$marker"
   verdict
-  printf '\n## Packages\n\n'
+  printf '\n## Packages\n\n| Package | Old | New | Contracts | Compare |\n| --- | --- | --- | --- | --- |\n'
   while read -r name old new; do
     listed "$name" "$old" "$new" || continue
     count=$((count + 1))
     if [ "$count" -gt 100 ]; then
-      echo "- and more, see the changed files"
+      printf '\nAnd more, see the changed files.\n'
       break
     elif [ "$old" = - ]; then
-      echo "- \`$name\` added at $new"
+      echo "| \`$name\` | - | $new | Added | - |"
     elif [ "$new" = - ]; then
-      echo "- \`$name\` $old removed"
+      echo "| \`$name\` | $old | - | Removed | - |"
     else
-      echo "- \`$name\` $old to $new"
+      echo "| \`$name\` | $old | $new | $(judged "$in" "$name") |" \
+        "[compare](https://rattlery.dev/packages/$name/compare?from=${old//+/%2B}&to=${new//+/%2B}) |"
     fi
   done <"$in/packages"
+  printf '\nThe Contracts column compares what the publisher claims in each version.\n'
   printf '\n## Contract changes, as the publisher claims them\n\n'
   if [ -s "$in/contracts" ]; then
     printf '<pre>\n'

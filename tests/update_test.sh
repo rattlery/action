@@ -19,7 +19,11 @@ case "$1 $2" in
     echo stray >stray
     [ -n "${CURRENT:-}" ] || echo 1.1.0 >rtly.lock ;;
   "diff github.com/acme/lib")
-    if [ -n "${LONG:-}" ]; then
+    if [ -n "${NODIFF:-}" ]; then
+      exit 1
+    elif [ -n "${CHANGES:-}" ]; then
+      echo "{\"changes\":[$CHANGES]}"
+    elif [ -n "${LONG:-}" ]; then
       jq -n --argjson n "${LONG}000" '{changes: [range($n) | {text: "p\(.): says changed, check it is not weaker\n      before: <img src=x> @someone </pre>![i](http://x/y) \("a" * 40)", weaker: true}]}'
     else
       echo '{"changes":[{"text":"safe: proved before, now assumed","weaker":true}]}'
@@ -139,8 +143,9 @@ check 'rtly/update main' "$(jq -r '"\(.head) \(.base)"' "$tmp/sent" | tr -d '\r'
 check 1.1.0 "$(pushed rtly.lock)" pushed
 check .rtly "$(pushed .bazelignore)" new-file-included
 check '.bazelignore,rtly.lock' "$(command git -C "$tmp/origin" diff --name-only main rtly/update | paste -sd,)" only-allowed
-# shellcheck disable=SC2016 # the backticks are Markdown
-check 1 "$(says '- `github.com/acme/lib` 1.0.0 to 1.1.0')" versions
+link='[compare](https://rattlery.dev/packages/github.com/acme/lib/compare?from=1.0.0&to=1.1.0)'
+row="| \`github.com/acme/lib\` | 1.0.0 | 1.1.0 |"
+check 1 "$(says "$row **Weaker** | $link |")" versions
 check 1 "$(says 'safe: proved before, now assumed')" contracts
 check '**The job that ran these packages reports 1 of 1 properties proved.** Your own CI is the check.' "$(body | sed -n 3p)" verdict-first
 [ -z "${SAMPLE:-}" ] || body >"$SAMPLE"
@@ -289,6 +294,26 @@ forget
 build CRLF=1
 send
 check 0 "$(pushed .bazelignore | tr -cd '\r' | wc -c | tr -d ' ')" crlf-stored-as-lf
+
+verdict_of() {
+  forget
+  build "$@"
+  send
+  body | grep -F "$row" | awk -F' [|] ' '{ print $4 }'
+}
+check 'None weaker' "$(verdict_of CHANGES='{"text":"a: renamed to b","weaker":false}')" renamed-none-weaker
+check 'Stronger' "$(verdict_of CHANGES='{"text":"a: assumed before, now proved","weaker":false}')" stronger
+check 'Stronger' "$(verdict_of CHANGES='{"text":"new property b: proved","weaker":false}')" new-proved-stronger
+check 'None weaker' "$(verdict_of CHANGES='{"text":"new property b: failed","weaker":false}')" new-unproved-not-stronger
+check '**Changed, please check**' \
+  "$(verdict_of CHANGES='{"text":"a: says changed, check it is not weaker\n      before: x","weaker":true}')" changed
+check '**Weaker**' \
+  "$(verdict_of CHANGES='{"text":"new property b: proved","weaker":false},{"text":"a: proved before, now missing","weaker":true}')" \
+  worst-first
+check 'Could not compare' "$(verdict_of NODIFF=1)" not-compared
+echo 'github.com/acme/lib <img>' >"$tmp/run/in/verdicts"
+send
+check '0 1' "$(says '<img>') $(says "$row Could not compare |")" forged-verdict
 
 check 1 "$(grep -c 'rtly update --latest' "$here/AGENTS.md")" agents-names-the-flags
 exit $fail
