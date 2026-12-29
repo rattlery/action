@@ -27,9 +27,9 @@ inputs:
     default: "true"
   free-disk:
     description: >-
-      On a GitHub-hosted runner with too little room for a first proof, remove preinstalled tools such as the
-      Android SDK.
-    default: "true"
+      Remove preinstalled tools such as the Android SDK when a GitHub-hosted runner has under 20 GB free.
+      auto does so only before a first proof (prove, publish, toolchain and update), true in every job, false never.
+    default: auto
   min-proved:
     description: With prove, fail when fewer properties than this are proved.
     default: ""
@@ -145,11 +145,13 @@ runs:
         key: ${{ steps.toolchain.outputs.cache-key }}
         restore-keys: ${{ steps.toolchain.outputs.restore-key }}
     - name: Make room on the disk
-      if: inputs.prove == 'true' || (inputs.publish == 'true' && inputs.archive == '')
       shell: bash
       env:
         CACHE: ${{ inputs.cache }}
         FREE_DISK: ${{ inputs.free-disk }}
+        PROVES: >-
+          ${{ inputs.prove == 'true' || inputs.toolchain == 'true' ||
+          (inputs.publish == 'true' && inputs.archive == '') }}
         ACTION_PATH: ${{ github.action_path }}
       run: bash "$ACTION_PATH/scripts/room.sh"
     - name: Check the memory

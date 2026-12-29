@@ -90,7 +90,7 @@ check() {
   [ -n "$(ls -A "$HOME/.cache/rtly-bazel/disk" 2>/dev/null)" ] || export CACHE=false
   # Before the log is captured: a job that GitHub cuts off never prints it.
   bash "$here/memory.sh"
-  bash "$here/room.sh"
+  PROVES=true bash "$here/room.sh"
   df -h "$HOME"
   if RUNNER_TEMP="$work/run" PACKAGE_PATH="$pkg" GITHUB_OUTPUT=/dev/null GITHUB_STEP_SUMMARY=/dev/null \
     MIN_PROVED=0 bash "$here/prove.sh" >"$log" 2>&1; then

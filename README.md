@@ -33,7 +33,7 @@ jobs:
 
 Proving needs about 16 GB of memory, which GitHub's standard runner has in public repositories but not in private ones (8 GB), so there set `runs-on` to a larger runner of yours, such as `runs-on: my-16gb-runner`.
 
-A first proof also needs about 16 GB of disk. When a GitHub-hosted runner has under 20 GB free and no cache was restored, the action removes preinstalled tools such as the Android SDK before it proves. `free-disk: false` keeps them.
+A first proof also needs about 16 GB of disk, so with under 20 GB free on a GitHub-hosted runner and no restored cache the action removes preinstalled tools such as the Android SDK; `free-disk: true` does that in any job, and `false` keeps them.
 
 ## Publish
 

@@ -188,23 +188,32 @@ room() {
   rm -rf "$tmp/img"
   mkdir -p "$tmp/img/usr/local/lib/android" "$tmp/img/usr/local/.ghcup" "$tmp/img/usr/share/dotnet"
   env PATH="$tmp/fake:$PATH" HOME="$tmp/room" ROOM_ROOT="$tmp/img" RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted \
-    START=13 "$@" bash "$here/scripts/room.sh" | sed 's/ in [0-9]* s / /'
+    START=13 PROVES=true "$@" bash "$here/scripts/room.sh" | sed 's/ in [0-9]* s / /'
 }
 kept() { (cd "$tmp/img/usr" && ls -d local/lib/android local/.ghcup share/dotnet 2>/dev/null | paste -sd' '); }
 all="local/.ghcup local/lib/android share/dotnet"
-made="Made room for the proof: removed"
+made="Made room: removed"
 check "$made Android SDK, Haskell, which freed 10 GB (23 GB free). free-disk: false keeps them." "$(room)" room-made
 room >/dev/null
 check share/dotnet "$(kept)" room-only-until-enough
 check "$made Android SDK, Haskell, .NET, which freed 15 GB (16 GB free). free-disk: false keeps them." \
   "$(room START=1)" room-dotnet-last
-for off in START=21 RUNNER_ENVIRONMENT=self-hosted FREE_DISK=false RUNNER_OS=macOS; do
+for off in START=21 RUNNER_ENVIRONMENT=self-hosted FREE_DISK=false PROVES=false RUNNER_OS=macOS; do
   check "" "$(room "$off")" "room-silent $off"
   check "$all" "$(kept)" "room-kept $off"
 done
 mkdir -p "$tmp/room/.cache/rtly-bazel/disk/ac"
 check "" "$(room)" room-cache-restored
-check "$made" "$(room CACHE=false | cut -c1-32)" room-cache-off
+check "$made" "$(room CACHE=false | cut -c1-18)" room-cache-off
+check "$made" "$(room FREE_DISK=true PROVES=false | cut -c1-18)" room-always-plain-install
+check "$made" "$(room FREE_DISK=TRUE | cut -c1-18)" room-always-cache-restored
+for off in START=21 RUNNER_ENVIRONMENT=self-hosted; do
+  check "" "$(room FREE_DISK=true "$off")" "room-always-silent $off"
+done
+check 1 "$(room FREE_DISK=yes | wc -l | tr -d ' ')" room-unknown-value-is-auto-cache
+rm -r "$tmp/room/.cache"
+check "::warning::free-disk must be auto, true or false, so auto is used: yes" "$(room FREE_DISK=yes | head -n 1)" \
+  room-unknown-value-warns
 
 check 0 "$(status)" passes
 check "1 of 2 properties proved" "$(head -n 1 "$tmp/run/out")" count

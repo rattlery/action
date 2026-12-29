@@ -11,9 +11,9 @@ on:
         type: string
         default: ubuntu-latest
       free-disk:
-        description: Remove preinstalled tools when a GitHub-hosted runner has too little room for the proof check.
-        type: boolean
-        default: true
+        description: auto, true or false, as the action's input of the same name.
+        type: string
+        default: auto
 permissions: {}
 concurrency:
   group: rtly-update-${{ inputs.path }}
