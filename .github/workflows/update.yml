@@ -10,6 +10,10 @@ on:
         description: Runner for the job that builds and proves.
         type: string
         default: ubuntu-latest
+      free-disk:
+        description: Remove preinstalled tools when a GitHub-hosted runner has too little room for the proof check.
+        type: boolean
+        default: true
 permissions: {}
 concurrency:
   group: rtly-update-${{ inputs.path }}
@@ -39,6 +43,7 @@ jobs:
         uses: ./.rattlery-action # zizmor: ignore[self-repository] a checkout of this repository, not of the caller's
         with:
           update: true
+          free-disk: ${{ inputs.free-disk }}
           path: ${{ inputs.path }}
   # This job can write, so it runs no package code.
   publish:

@@ -175,6 +175,37 @@ mkdir -p "$tmp/mem/.cache/rtly-bazel/disk/ac"
 check "" "$(memory 8000000)" memory-cache-restored
 check "$warning" "$(memory 8000000 CACHE=false)" memory-cache-off
 
+mkdir -p "$tmp/fake" "$tmp/room"
+cat >"$tmp/fake/df" <<'SH'
+#!/usr/bin/env bash
+gb=$START
+for d in usr/local/lib/android usr/local/.ghcup usr/share/dotnet; do [ -d "$ROOM_ROOT/$d" ] || gb=$((gb + 5)); done
+printf 'h\nfs 0 0 %s\n' $((gb * 1048576))
+SH
+printf '#!/usr/bin/env bash\nshift\nexec "$@"\n' >"$tmp/fake/sudo"
+chmod +x "$tmp/fake/df" "$tmp/fake/sudo"
+room() {
+  rm -rf "$tmp/img"
+  mkdir -p "$tmp/img/usr/local/lib/android" "$tmp/img/usr/local/.ghcup" "$tmp/img/usr/share/dotnet"
+  env PATH="$tmp/fake:$PATH" HOME="$tmp/room" ROOM_ROOT="$tmp/img" RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted \
+    START=13 "$@" bash "$here/scripts/room.sh" | sed 's/ in [0-9]* s / /'
+}
+kept() { (cd "$tmp/img/usr" && ls -d local/lib/android local/.ghcup share/dotnet 2>/dev/null | paste -sd' '); }
+all="local/.ghcup local/lib/android share/dotnet"
+made="Made room for the proof: removed"
+check "$made Android SDK, Haskell, which freed 10 GB (23 GB free). free-disk: false keeps them." "$(room)" room-made
+room >/dev/null
+check share/dotnet "$(kept)" room-only-until-enough
+check "$made Android SDK, Haskell, .NET, which freed 15 GB (16 GB free). free-disk: false keeps them." \
+  "$(room START=1)" room-dotnet-last
+for off in START=21 RUNNER_ENVIRONMENT=self-hosted FREE_DISK=false RUNNER_OS=macOS; do
+  check "" "$(room "$off")" "room-silent $off"
+  check "$all" "$(kept)" "room-kept $off"
+done
+mkdir -p "$tmp/room/.cache/rtly-bazel/disk/ac"
+check "" "$(room)" room-cache-restored
+check "$made" "$(room CACHE=false | cut -c1-32)" room-cache-off
+
 check 0 "$(status)" passes
 check "1 of 2 properties proved" "$(head -n 1 "$tmp/run/out")" count
 check '## Rattle proofs|1 of 2 properties proved|- `b` (assumed)|- unproved module `m`|- `a` (proved)' \

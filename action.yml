@@ -25,6 +25,11 @@ inputs:
   cache:
     description: With prove or toolchain, keep the Bazel disk cache between runs. Only the default branch saves it.
     default: "true"
+  free-disk:
+    description: >-
+      On a GitHub-hosted runner with too little room for a first proof, remove preinstalled tools such as the
+      Android SDK.
+    default: "true"
   min-proved:
     description: With prove, fail when fewer properties than this are proved.
     default: ""
@@ -139,6 +144,14 @@ runs:
           ~/.cache/rtly-bazel/repos
         key: ${{ steps.toolchain.outputs.cache-key }}
         restore-keys: ${{ steps.toolchain.outputs.restore-key }}
+    - name: Make room on the disk
+      if: inputs.prove == 'true' || (inputs.publish == 'true' && inputs.archive == '')
+      shell: bash
+      env:
+        CACHE: ${{ inputs.cache }}
+        FREE_DISK: ${{ inputs.free-disk }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: bash "$ACTION_PATH/scripts/room.sh"
     - name: Check the memory
       if: inputs.prove == 'true' || (inputs.publish == 'true' && inputs.archive == '')
       shell: bash
@@ -205,6 +218,7 @@ runs:
       env:
         PACKAGE_PATH: ${{ inputs.path }}
         CACHE: ${{ inputs.cache }}
+        FREE_DISK: ${{ inputs.free-disk }}
         RATTLE_WORKSPACE: ${{ steps.toolchain.outputs.workspace }}
         ACTION_PATH: ${{ github.action_path }}
       run: bash "$ACTION_PATH/scripts/update.sh" check

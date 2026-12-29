@@ -26,6 +26,8 @@ In your repository, turn on "Allow GitHub Actions to create and approve pull req
 
 New package code runs unattended and can read your repository, which matters for a private one. A hostile version can fake the proof result, so your own CI is the check.
 
+When a GitHub-hosted runner is short of disk for the proof check, the workflow removes preinstalled tools such as the Android SDK from it. `with: {free-disk: false}` keeps them.
+
 If the runner runs out of disk or memory, or a download fails, the pull request says the proofs were not checked, not that they failed.
 
 The new packages build in a job that can only read. A second job, which runs none of their code, opens the pull request. The proof result comes from the first job. Run the workflow on the default branch only.
