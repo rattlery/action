@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@63f9f522e5c8bf28cca7c16847eccd27463b446d # v0.9.0
+      - uses: rattlery/action@9c8f37fbd20afb65ebc871b880e286ccfab48fd6 # v0.9.1
         with:
           prove: true
           contracts: true

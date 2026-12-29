@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.9.0
+      - uses: rattlery/action@v0.9.1
         with: {prove: true}
 ```
 
@@ -47,18 +47,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@63f9f522e5c8bf28cca7c16847eccd27463b446d # v0.9.0
+      - uses: rattlery/action@9c8f37fbd20afb65ebc871b880e286ccfab48fd6 # v0.9.1
         with: {free-disk: true}
       - run: rtly toolchain install && echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
       - run: rtly publish --yes
 ```
 
-Several packages in one repository? Each package page links to its folder. When you publish a prebuilt archive, [name that folder](docs/folder.md):
-
-```yaml
-      - uses: rattlery/action@63f9f522e5c8bf28cca7c16847eccd27463b446d # v0.9.0
-        with: {archive: dist/hex.tar.gz, folder: libs/hex}
-```
+Several packages in one repository? Each package page links to its folder. When you publish a prebuilt `archive`, [name that `folder`](docs/folder.md).
 
 It also sets up [your own bazel steps](docs/toolchain.md) with the Rattle toolchain (`toolchain: true`), shows [contract changes on pull requests](docs/contracts.md) (`contracts: true`), opens [weekly package updates](docs/updates.md) as one pull request with a workflow you call, and keeps [a Bazel cache](docs/cache.md) between runs (`cache: false` turns it off).
 
