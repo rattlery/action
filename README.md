@@ -17,7 +17,7 @@
 
 ## Prove pull requests
 
-It works on forks too. The job summary lists every property and whether it is proved. Pin a tag, or a full commit SHA.
+It works on forks too. The job summary lists every property and whether it is proved. Pin a tag, or a full commit SHA. With rtly 0.19 and later, a folder without `MODULE.bazel` has no proof claims, so any `min-proved` above 0 fails there.
 
 ```yaml
 on: {pull_request: {}, push: {branches: [main]}}
@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.6.0
+      - uses: rattlery/action@v0.7.0
         with: {prove: true}
 ```
 
@@ -36,14 +36,14 @@ jobs:
 `rtly init --ci` writes `rattlery.json` and a full publish workflow for you, on Windows, macOS and Linux. Then a version tag publishes, and the workflow's OIDC identity signs you in. At the hourly publish limit, rtly 0.18 and later waits up to 65 minutes unless the job sets `RTLY_WAIT_FOR_LIMIT: 0`. The short form is:
 
 ```yaml
-on: {push: {tags: [v*]}}
+on: {push: {tags: ["v[0-9]+.[0-9]+.[0-9]+*"]}}
 permissions: {contents: read, id-token: write}
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.6.0
+      - uses: rattlery/action@v0.7.0
       - run: rtly toolchain install && echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
       - run: rtly publish --yes
 ```
