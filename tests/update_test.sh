@@ -315,5 +315,43 @@ echo 'github.com/acme/lib <img>' >"$tmp/run/in/verdicts"
 send
 check '0 1' "$(says '<img>') $(says "$row Could not compare |")" forged-verdict
 
+# A squash merge can put the body into a commit message, where GitHub acts on references even inside <pre>.
+forget
+build CHANGES='{"text":"a: closes #1, fixes o/r#2, resolves GH-3 and https://github.com/o/r/issues/4 &#35;","weaker":true}'
+send
+check 0 "$(body | grep -cE 'closes #1|o/r#2|GH-3|https://github.com/o/r/issues' || true)" no-issue-references
+check 1 "$(says 'closes &#35;1, fixes o/r&#35;2, resolves GH&#45;3 and https&#58;//github.com/o/r/issues/4 &amp;&#35;35;')" references-read-the-same
+
+# GitHub refuses a body over 65536 characters.
+forget
+build
+long=$(printf 'a%.0s' {1..150})
+for i in {1..100}; do echo "github.com/acme/$long$i 1.0.0 1.1.0"; done >"$tmp/run/in/packages"
+awk 'BEGIN { for (i = 0; i < 2000; i++) print "- a line of a contract that changed" }' >"$tmp/run/in/contracts"
+VERDICT=$(jq -nc --arg long "$long$long" '{outcome: "built", total: 50, proved: 0, unproved: [range(50) | $long]}')
+send
+check true "$(jq '.body | length < 65536' "$tmp/sent" | tr -d '\r')" many-packages-fit
+check 1 "$(says 'And more, see the changed files.')" many-packages-say-so
+
+# A commit that lands after this run read the branch, from a person or a second run.
+forget
+build
+send
+checkout person
+command git -C "$tmp/person" checkout -q rtly/update
+command git -C "$tmp/person" -c user.name=person -c user.email=p@example.com commit -q --allow-empty -m mine
+mkdir "$tmp/race"
+cat >"$tmp/race/git" <<EOF
+#!/usr/bin/env bash
+[[ " \$* " != *" push "* ]] || "$(command -v git)" -C "$tmp/person" push -q origin rtly/update
+exec "$(command -v git)" "\$@"
+EOF
+chmod +x "$tmp/race/git"
+rc=0
+send PATH="$tmp/race:$PATH" || rc=$?
+check 1 $rc race-refused
+check "$(command git -C "$tmp/person" rev-parse HEAD)" "$(command git -C "$tmp/origin" rev-parse rtly/update)" race-keeps-the-commit
+check '' "$(cat "$tmp/gh.log")" race-no-call
+
 check 1 "$(grep -c 'rtly update --latest' "$here/AGENTS.md")" agents-names-the-flags
 exit $fail

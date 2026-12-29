@@ -129,7 +129,8 @@ accept() {
 # Everything goes inside <pre>, where GitHub reads no Markdown. Whole lines only, so a cut breaks nothing.
 harmless() {
   tr -d '\000-\010\013-\037' |
-    sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/@/\&#64;/g' |
+    sed 's/&/\&amp;/g; s/#/\&#35;/g; s/</\&lt;/g; s/>/\&gt;/g; s/@/\&#64;/g
+      s|://|\&#58;//|g; s/\([Gg][Hh]\)-\([0-9]\)/\1\&#45;\2/g' |
     LC_ALL=C awk -v max="$1" '{ used += length($0) + 1 }
       used <= max { print; next }
       !cut { print "Cut short."; cut = 1 }'
@@ -181,24 +182,28 @@ judged() {
 }
 
 report() {
-  local in=$1 marker=$2 name old new count=0
+  local in=$1 marker=$2 name old new row count=0 size=0
   printf '%s\n\n' "$marker"
   verdict
   printf '\n## Packages\n\n| Package | Old | New | Contracts | Compare |\n| --- | --- | --- | --- | --- |\n'
   while read -r name old new; do
     listed "$name" "$old" "$new" || continue
+    if [ "$old" = - ]; then
+      row="| \`$name\` | - | $new | Added | - |"
+    elif [ "$new" = - ]; then
+      row="| \`$name\` | $old | - | Removed | - |"
+    else
+      row="| \`$name\` | $old | $new | $(judged "$in" "$name") |"
+      row+=" [compare](https://rattlery.dev/packages/$name/compare?from=${old//+/%2B}&to=${new//+/%2B}) |"
+    fi
     count=$((count + 1))
-    if [ "$count" -gt 100 ]; then
+    size=$((size + ${#row} + 1))
+    # With the two <pre> blocks, this stays under GitHub's 65536 characters for a body.
+    if [ "$count" -gt 100 ] || [ "$size" -gt 15000 ]; then
       printf '\nAnd more, see the changed files.\n'
       break
-    elif [ "$old" = - ]; then
-      echo "| \`$name\` | - | $new | Added | - |"
-    elif [ "$new" = - ]; then
-      echo "| \`$name\` | $old | - | Removed | - |"
-    else
-      echo "| \`$name\` | $old | $new | $(judged "$in" "$name") |" \
-        "[compare](https://rattlery.dev/packages/$name/compare?from=${old//+/%2B}&to=${new//+/%2B}) |"
     fi
+    echo "$row"
   done <"$in/packages"
   printf '\nThe Contracts column compares what the publisher claims in each version.\n'
   printf '\n## Contract changes, as the publisher claims them\n\n'
