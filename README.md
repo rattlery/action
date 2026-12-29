@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.8.0
+      - uses: rattlery/action@v0.9.0
         with: {prove: true}
 ```
 
@@ -47,13 +47,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@8c77586e7875078dbabec441a6bf433c41f53825 # v0.8.0
+      - uses: rattlery/action@63f9f522e5c8bf28cca7c16847eccd27463b446d # v0.9.0
         with: {free-disk: true}
       - run: rtly toolchain install && echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
       - run: rtly publish --yes
 ```
 
-It also sets up [your own bazel steps](docs/toolchain.md) with the Rattle toolchain (`toolchain: true`), shows [contract changes on pull requests](docs/contracts.md) (`contracts: true`), opens [weekly package updates](docs/updates.md) as one pull request with a workflow you call, links the package page to [the folder of an archive](docs/folder.md) (`folder: libs/hex`), and keeps [a Bazel cache](docs/cache.md) between runs (`cache: false` turns it off).
+Several packages in one repository? Each package page links to its folder. When you publish a prebuilt archive, [name that folder](docs/folder.md):
+
+```yaml
+      - uses: rattlery/action@63f9f522e5c8bf28cca7c16847eccd27463b446d # v0.9.0
+        with: {archive: dist/hex.tar.gz, folder: libs/hex}
+```
+
+It also sets up [your own bazel steps](docs/toolchain.md) with the Rattle toolchain (`toolchain: true`), shows [contract changes on pull requests](docs/contracts.md) (`contracts: true`), opens [weekly package updates](docs/updates.md) as one pull request with a workflow you call, and keeps [a Bazel cache](docs/cache.md) between runs (`cache: false` turns it off).
 
 [All inputs](action.yml), such as `min-proved` and `path` · [Pull request labels](docs/labels.md) · [README badges](docs/badges.md) · [Docs](https://rattlery.dev/publish-actions) · [Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
 
