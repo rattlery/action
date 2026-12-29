@@ -7,7 +7,7 @@ branding:
 inputs:
   version:
     description: rtly version to install, with or without the leading v, or latest.
-    default: v0.19.0
+    default: v0.20.1
   publish:
     description: Run rtly publish after installing. Needs id-token write permission.
     default: "false"
@@ -49,6 +49,11 @@ inputs:
     default: ""
   claims:
     description: Optional path to a claims file for archive.
+    default: ""
+  folder:
+    description: >-
+      With archive, the directory the archive was packed from, relative to the workspace (not to path),
+      so the package page can link to it. Needs rtly 0.20.0 or newer.
     default: ""
 outputs:
   update-artifact:
@@ -232,5 +237,6 @@ runs:
         ARCHIVE: ${{ inputs.archive }}
         SIGNATURE: ${{ inputs.signature }}
         CLAIMS: ${{ inputs.claims }}
+        FOLDER: ${{ inputs.folder }}
         ACTION_PATH: ${{ github.action_path }}
       run: bash "$ACTION_PATH/scripts/publish.sh"
