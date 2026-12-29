@@ -8,9 +8,11 @@
 
 <p align="center">
   <a href="https://github.com/rattlery/action/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/rattlery/action/ci.yml?branch=main&style=flat&label=CI"></a>
+  <a href="https://github.com/rattlery/action/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://img.shields.io/github/actions/workflow/status/rattlery/action/codeql.yml?branch=main&style=flat&label=CodeQL"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/rattlery/action"><img alt="OpenSSF Scorecard" src="https://img.shields.io/ossf-scorecard/github.com/rattlery/action?style=flat&label=OpenSSF%20Scorecard"></a>
   <a href="https://github.com/rattlery/action/releases"><img alt="Release" src="https://img.shields.io/github/v/tag/rattlery/action?style=flat&label=release"></a>
+  <a href="https://github.com/marketplace/actions/rattlery"><img alt="Marketplace" src="https://img.shields.io/badge/Marketplace-Rattlery-2f6f4e?style=flat&logo=github&logoColor=white"></a>
   <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/badge/licence-Apache--2.0-blue?style=flat"></a>
-  <a href="https://rattlery.dev"><img alt="rattlery.dev" src="https://img.shields.io/badge/rattlery.dev-open-15231D?style=flat"></a>
 </p>
 
 [rtly](https://github.com/rattlery/rtly) is the package manager for [Rattle](https://github.com/anthropics/rattle), like pip, uv or cargo, and [Rattlery](https://rattlery.dev) is its registry. This action installs rtly, then proves your package or publishes it from an x86-64 Linux runner.
