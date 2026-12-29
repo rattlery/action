@@ -31,9 +31,7 @@ jobs:
         with: {prove: true}
 ```
 
-Proving needs about 16 GB of memory, which GitHub's standard runner has in public repositories but not in private ones (8 GB), so there set `runs-on` to a larger runner of yours, such as `runs-on: my-16gb-runner`.
-
-A first proof also needs about 16 GB of disk, so with under 20 GB free on a GitHub-hosted runner and no restored cache the action removes preinstalled tools such as the Android SDK; `free-disk: true` does that in any job, and `false` keeps them.
+Proving needs about 16 GB of memory, which GitHub's standard runner has in public repositories but not in private ones (8 GB), so there set `runs-on` to a larger runner of yours, such as `runs-on: my-16gb-runner`. A first proof also needs about 16 GB of disk, so with under 20 GB free on a GitHub-hosted runner and no restored cache the action removes preinstalled tools such as the Android SDK; `free-disk: true` does that in any job, and `false` keeps them.
 
 ## Publish
 
@@ -47,18 +45,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.8.0
+      - uses: rattlery/action@8c77586e7875078dbabec441a6bf433c41f53825 # v0.8.0
         with: {free-disk: true}
       - run: rtly toolchain install && echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
       - run: rtly publish --yes
 ```
 
-## It also does
-
-- [Your own bazel steps](docs/toolchain.md) with the Rattle toolchain: `toolchain: true`.
-- [Contract changes on pull requests](docs/contracts.md): `contracts: true`.
-- [Weekly package updates](docs/updates.md) as one pull request, with a workflow you call.
-- [A Bazel cache](docs/cache.md) between runs. `cache: false` turns it off.
+It also sets up [your own bazel steps](docs/toolchain.md) with the Rattle toolchain (`toolchain: true`), shows [contract changes on pull requests](docs/contracts.md) (`contracts: true`), opens [weekly package updates](docs/updates.md) as one pull request with a workflow you call, and keeps [a Bazel cache](docs/cache.md) between runs (`cache: false` turns it off).
 
 [All inputs](action.yml), such as `min-proved` and `path` · [Pull request labels](docs/labels.md) · [README badges](docs/badges.md) · [Docs](https://rattlery.dev/publish-actions) · [Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
 
