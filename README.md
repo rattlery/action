@@ -27,13 +27,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.7.0
+      - uses: rattlery/action@v0.8.0
         with: {prove: true}
 ```
 
+Proving needs about 16 GB of memory, which GitHub's standard runner has in public repositories but not in private ones (8 GB), so there set `runs-on` to a larger runner of yours, such as `runs-on: my-16gb-runner`.
+
+A first proof also needs about 16 GB of disk, so with under 20 GB free on a GitHub-hosted runner and no restored cache the action removes preinstalled tools such as the Android SDK; `free-disk: true` does that in any job, and `false` keeps them.
+
 ## Publish
 
-`rtly init --ci` writes `rattlery.json` and a full publish workflow for you, on Windows, macOS and Linux. Then a version tag publishes, and the workflow's OIDC identity signs you in. At the hourly publish limit, rtly 0.18 and later waits up to 65 minutes unless the job sets `RTLY_WAIT_FOR_LIMIT: 0`. The short form is:
+`rtly init --ci` writes `rattlery.json` and a full publish workflow for you, on Windows, macOS and Linux. Then a version tag publishes, and the workflow's OIDC identity signs you in. At the hourly publish limit, rtly 0.18 and later waits up to 65 minutes unless the job sets `RTLY_WAIT_FOR_LIMIT: 0`. The short form is below. `rtly publish` proves in a later step, so `free-disk: true` makes room for it on a runner short of disk.
 
 ```yaml
 on: {push: {tags: ["v[0-9]+.[0-9]+.[0-9]+*"]}}
@@ -43,7 +47,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.7.0
+      - uses: rattlery/action@v0.8.0
+        with: {free-disk: true}
       - run: rtly toolchain install && echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
       - run: rtly publish --yes
 ```
@@ -52,6 +57,7 @@ jobs:
 
 - [Your own bazel steps](docs/toolchain.md) with the Rattle toolchain: `toolchain: true`.
 - [Contract changes on pull requests](docs/contracts.md): `contracts: true`.
+- [Weekly package updates](docs/updates.md) as one pull request, with a workflow you call.
 - [A Bazel cache](docs/cache.md) between runs. `cache: false` turns it off.
 
 [All inputs](action.yml), such as `min-proved` and `path` · [Pull request labels](docs/labels.md) · [README badges](docs/badges.md) · [Docs](https://rattlery.dev/publish-actions) · [Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)

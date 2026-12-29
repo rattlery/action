@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/badges.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/cutoff.sh"
 output=${GITHUB_OUTPUT:-/dev/null}
 
 min=${MIN_PROVED:-0}
@@ -66,9 +67,16 @@ if [[ $(rtly claims --help 2>/dev/null || true) == *--json* ]]; then
   json=--json
 fi
 
-if ! rtly claims ${json:+"$json"} "$dir" >"$RUNNER_TEMP/claims.json"; then
-  echo "label=proofs: failed" >>"$output"
-  printf '## Rattle proofs\n\nThe build or a proof failed. The log of this step says where.\n' >>"$GITHUB_STEP_SUMMARY"
+if ! rtly claims ${json:+"$json"} "$dir" 2>&1 >"$RUNNER_TEMP/claims.json" | tee "$RUNNER_TEMP/claims.err" >&2; then
+  why=$(cut_off "$RUNNER_TEMP/claims.err")
+  if [ -n "$why" ]; then
+    text="**The proofs were not checked:** $(reason "$why"). This says nothing about the proofs."
+    echo "::warning::The proofs were not checked: $(reason "$why")."
+    printf '## Rattle proofs\n\n%s The log of this step says more.\n' "$text" >>"$GITHUB_STEP_SUMMARY"
+  else
+    echo "label=proofs: failed" >>"$output"
+    printf '## Rattle proofs\n\nThe build or a proof failed. The log of this step says where.\n' >>"$GITHUB_STEP_SUMMARY"
+  fi
   exit 1
 fi
 

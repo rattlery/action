@@ -36,7 +36,7 @@ cp "$tmp/proj/MODULE.bazel" "$tmp/seen.bazel"
 echo "\${USE_BAZEL_VERSION:-}" >"$tmp/version"
 bazel --ignore_all_rc_files build //pkg
 bazel shutdown
-[ -z "\${BROKEN:-}" ] || exit 1
+[ -z "\${BROKEN:-}" ] || { echo "\${SAYS:-}" >&2; exit 1; }
 [ "\$2" = --json ] || { echo "Claims: 2, proved: 1. rtly claims --json prints each one."; exit 0; }
 [ -z "\${CLAIMS:-}" ] || { echo "\$CLAIMS"; exit 0; }
 echo '{"properties":[{"name":"a","status":"proved"},{"name":"b","status":"assumed"}],"unproved_modules":["m"]}'
@@ -163,6 +163,58 @@ if [ -n "${REAL_RTLY:-}" ]; then
 fi
 check yes "$([ -f "$tmp/tc/src/rattle/build/rattle" ] && echo yes)" compiler-placed
 
+memory() {
+  echo "MemTotal: $1 kB" >"$tmp/meminfo"
+  env HOME="$tmp/mem" MEMINFO="$tmp/meminfo" "${@:2}" bash "$here/scripts/memory.sh"
+}
+warning="::warning::This machine has 7.6 GB of memory and proving the standard library needs about 16 GB,"
+warning+=" so GitHub may cut the job off. Use a runner with 16 GB, or a public repository."
+check "$warning" "$(memory 8000000)" memory-low
+check "" "$(memory 16000000)" memory-enough
+mkdir -p "$tmp/mem/.cache/rtly-bazel/disk/ac"
+check "" "$(memory 8000000)" memory-cache-restored
+check "$warning" "$(memory 8000000 CACHE=false)" memory-cache-off
+
+mkdir -p "$tmp/fake" "$tmp/room"
+cat >"$tmp/fake/df" <<'SH'
+#!/usr/bin/env bash
+gb=$START
+for d in usr/local/lib/android usr/local/.ghcup usr/share/dotnet; do [ -d "$ROOM_ROOT/$d" ] || gb=$((gb + 5)); done
+printf 'h\nfs 0 0 %s\n' $((gb * 1048576))
+SH
+printf '#!/usr/bin/env bash\nshift\nexec "$@"\n' >"$tmp/fake/sudo"
+chmod +x "$tmp/fake/df" "$tmp/fake/sudo"
+room() {
+  rm -rf "$tmp/img"
+  mkdir -p "$tmp/img/usr/local/lib/android" "$tmp/img/usr/local/.ghcup" "$tmp/img/usr/share/dotnet"
+  env PATH="$tmp/fake:$PATH" HOME="$tmp/room" ROOM_ROOT="$tmp/img" RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted \
+    START=13 PROVES=true "$@" bash "$here/scripts/room.sh" | sed 's/ in [0-9]* s / /'
+}
+kept() { (cd "$tmp/img/usr" && ls -d local/lib/android local/.ghcup share/dotnet 2>/dev/null | paste -sd' '); }
+all="local/.ghcup local/lib/android share/dotnet"
+made="Made room: removed"
+check "$made Android SDK, Haskell, which freed 10 GB (23 GB free). free-disk: false keeps them." "$(room)" room-made
+room >/dev/null
+check share/dotnet "$(kept)" room-only-until-enough
+check "$made Android SDK, Haskell, .NET, which freed 15 GB (16 GB free). free-disk: false keeps them." \
+  "$(room START=1)" room-dotnet-last
+for off in START=21 RUNNER_ENVIRONMENT=self-hosted FREE_DISK=false PROVES=false RUNNER_OS=macOS; do
+  check "" "$(room "$off")" "room-silent $off"
+  check "$all" "$(kept)" "room-kept $off"
+done
+mkdir -p "$tmp/room/.cache/rtly-bazel/disk/ac"
+check "" "$(room)" room-cache-restored
+check "$made" "$(room CACHE=false | cut -c1-18)" room-cache-off
+check "$made" "$(room FREE_DISK=true PROVES=false | cut -c1-18)" room-always-plain-install
+check "$made" "$(room FREE_DISK=TRUE | cut -c1-18)" room-always-cache-restored
+for off in START=21 RUNNER_ENVIRONMENT=self-hosted; do
+  check "" "$(room FREE_DISK=true "$off")" "room-always-silent $off"
+done
+check 1 "$(room FREE_DISK=yes | wc -l | tr -d ' ')" room-unknown-value-is-auto-cache
+rm -r "$tmp/room/.cache"
+check "::warning::free-disk must be auto, true or false, so auto is used: yes" "$(room FREE_DISK=yes | head -n 1)" \
+  room-unknown-value-warns
+
 check 0 "$(status)" passes
 check "1 of 2 properties proved" "$(head -n 1 "$tmp/run/out")" count
 check '## Rattle proofs|1 of 2 properties proved|- `b` (assumed)|- unproved module `m`|- `a` (proved)' \
@@ -189,6 +241,45 @@ check 1 "$(status MIN_PROVED=two)" min-invalid
 check 1 "$(status BROKEN=1)" build-fails
 check 1 "$(grep -c 'proof failed' "$tmp/run/summary")" failure-summary
 check "label=proofs: failed" "$(status BROKEN=1 >/dev/null; outputs)" outputs-failed
+while IFS='|' read -r said why; do
+  check 1 "$(status BROKEN=1 "SAYS=$said")" "cut-off exit $why"
+  check "" "$(outputs)" "cut-off no label $why"
+  check 1 "$(grep -cF "**The proofs were not checked:** $why. This says nothing about the proofs." "$tmp/run/summary")" \
+    "cut-off summary $why"
+  check 1 "$(grep -cF "$said" "$tmp/run/out")" "cut-off log $why"
+done <<'CUT'
+ERROR: Writing file std.theorem failed: No space left on device|the runner ran out of disk space
+java.lang.OutOfMemoryError: Java heap space|the runner ran out of memory
+ERROR: java.io.IOException: Error downloading [https://example.com/x.tar.gz]|a download failed
+CUT
+# Whole logs: a proof error always makes a failure, and quoted code or test output decides nothing.
+. "$here/scripts/cutoff.sh"
+refused='error: postcondition does not hold
+  --> src/lib.rat:12:9
+12 |         return Err("Connection refused");
+   |                ^^^ java.lang.OutOfMemoryError, No space left on device (os error 28)
+ERROR: Build did NOT complete successfully'
+fetch='ERROR: java.io.IOException: Error downloading [https://example.com/x.tar.gz]: connect timed out
+ERROR: Build did NOT complete successfully'
+full="error: no checked file could be written for module std'1: std.theorem.cache: No space left on device (os error 28)"
+printed='==================== Test output for //:prints:
+ERROR: Connection refused
+java.lang.OutOfMemoryError
+error: No space left on device
+================================================================================
+ERROR: Build did NOT complete successfully'
+logged() {
+  printf '%s\n' "${@:2}" >"$tmp/cut.log"
+  check "$1" "$(cut_off "$tmp/cut.log")" "log $case"
+}
+case=quoted-source logged "" "$refused"
+case=cut-off logged network "rtly: The Bazel build failed. Its first error is below." "exit status 1: $fetch"
+case=proof-and-cut-off logged "" "$refused" "$fetch"
+case=proof-and-full-disk logged "" "$full" "exit status 1: error[E01]: assertion failed"
+case=full-disk logged disk "exit status 1: $full" "ERROR: Build did NOT complete successfully"
+case=test-prints logged "" "$printed"
+case=test-prints-then-cut-off logged network "$printed" "$fetch"
+case=printed-outside-bazel logged "" "Connection refused" "    ERROR: Connection refused" "12 | No space left on device"
 check "proved=1 total=1 label=proofs: proved" \
   "$(status 'CLAIMS={"properties":[{"name":"a","status":"proved"}]}' >/dev/null; outputs)" outputs-proved
 check "proved=0 total=0 label=proofs: none" \
