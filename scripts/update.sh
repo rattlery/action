@@ -2,6 +2,7 @@
 set -euo pipefail
 here=$(dirname "${BASH_SOURCE[0]}")
 . "$here/diff.sh"
+. "$here/cutoff.sh"
 work=$RUNNER_TEMP/update
 pkg=$(cd "${PACKAGE_PATH:-.}" && pwd)
 prefix=$(git -C "$pkg" rev-parse --show-prefix)
@@ -82,19 +83,6 @@ change() {
   } >>"$GITHUB_OUTPUT"
 }
 
-# What ended a run for want of room or network, which says nothing about the proofs.
-cut_off() {
-  local free
-  free=$(df -Pk "$HOME" | awk 'NR == 2 { print $4 }')
-  if [ "${free:-0}" -lt $((1024 * 1024)) ] || grep -qE 'No space left on device|Disk quota exceeded' "$1"; then
-    echo disk
-  elif grep -qE 'OutOfMemoryError|Cannot allocate memory|Server terminated abruptly|\((Killed|Exit 137)\)' "$1"; then
-    echo memory
-  elif grep -qE 'Error downloading|UnknownHostException|Unknown host|Could not resolve host|Temporary failure in name resolution|Network is unreachable|Connection (reset|refused|timed out)|(connect|Read) timed out|GET returned 5[0-9][0-9]' "$1"; then
-    echo network
-  fi
-}
-
 check() {
   local outcome=failed why='' claims=$work/run/claims.json log=$work/proof.log
   mkdir -p "$work/run"
@@ -164,11 +152,7 @@ verdict() {
     then "\(.outcome) \(.why)" else "" end' <<<"$json" 2>/dev/null | tr -d '\r' || true)
   case $outcome in
     "unfinished "*)
-      case ${outcome#* } in
-        disk) why="the runner ran out of disk space" ;;
-        memory) why="the runner ran out of memory" ;;
-        network) why="a download failed" ;;
-      esac
+      why=$(reason "${outcome#* }")
       printf '> [!WARNING]\n> **The proofs were not checked:** %s. This says nothing about the new versions. See the [run log](%s).\n' "$why" "$RUN_URL"
       ;;
     failed)

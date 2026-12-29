@@ -59,7 +59,7 @@ outputs:
     description: With prove, the number of claimed properties.
     value: ${{ steps.prove.outputs.total }}
   label:
-    description: "With prove, a pull request label: proofs: proved, partial, none or failed."
+    description: "With prove, a label: proofs: proved, partial, none or failed. Empty if the check did not finish."
     value: ${{ steps.prove.outputs.label }}
 runs:
   using: composite

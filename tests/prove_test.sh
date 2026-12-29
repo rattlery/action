@@ -36,7 +36,7 @@ cp "$tmp/proj/MODULE.bazel" "$tmp/seen.bazel"
 echo "\${USE_BAZEL_VERSION:-}" >"$tmp/version"
 bazel --ignore_all_rc_files build //pkg
 bazel shutdown
-[ -z "\${BROKEN:-}" ] || exit 1
+[ -z "\${BROKEN:-}" ] || { echo "\${SAYS:-}" >&2; exit 1; }
 [ "\$2" = --json ] || { echo "Claims: 2, proved: 1. rtly claims --json prints each one."; exit 0; }
 [ -z "\${CLAIMS:-}" ] || { echo "\$CLAIMS"; exit 0; }
 echo '{"properties":[{"name":"a","status":"proved"},{"name":"b","status":"assumed"}],"unproved_modules":["m"]}'
@@ -201,6 +201,17 @@ check 1 "$(status MIN_PROVED=two)" min-invalid
 check 1 "$(status BROKEN=1)" build-fails
 check 1 "$(grep -c 'proof failed' "$tmp/run/summary")" failure-summary
 check "label=proofs: failed" "$(status BROKEN=1 >/dev/null; outputs)" outputs-failed
+while IFS='|' read -r said why; do
+  check 1 "$(status BROKEN=1 "SAYS=$said")" "cut-off exit $why"
+  check "" "$(outputs)" "cut-off no label $why"
+  check 1 "$(grep -cF "**The proofs were not checked:** $why. This says nothing about the proofs." "$tmp/run/summary")" \
+    "cut-off summary $why"
+  check 1 "$(grep -cF "$said" "$tmp/run/out")" "cut-off log $why"
+done <<'CUT'
+write: No space left on device|the runner ran out of disk space
+java.lang.OutOfMemoryError|the runner ran out of memory
+Error downloading [https://example.com/x.tar.gz]|a download failed
+CUT
 check "proved=1 total=1 label=proofs: proved" \
   "$(status 'CLAIMS={"properties":[{"name":"a","status":"proved"}]}' >/dev/null; outputs)" outputs-proved
 check "proved=0 total=0 label=proofs: none" \
