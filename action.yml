@@ -50,6 +50,11 @@ inputs:
   claims:
     description: Optional path to a claims file for archive.
     default: ""
+  folder:
+    description: >-
+      With archive, the directory the archive was packed from, relative to the workspace (not to path),
+      so the package page can link to it. Needs rtly 0.20.0 or newer.
+    default: ""
 outputs:
   update-artifact:
     description: With update, the id of the artifact that holds the change, empty when no version changed.
@@ -232,5 +237,6 @@ runs:
         ARCHIVE: ${{ inputs.archive }}
         SIGNATURE: ${{ inputs.signature }}
         CLAIMS: ${{ inputs.claims }}
+        FOLDER: ${{ inputs.folder }}
         ACTION_PATH: ${{ github.action_path }}
       run: bash "$ACTION_PATH/scripts/publish.sh"

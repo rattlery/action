@@ -5,7 +5,14 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"
-printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*"\n' > "$tmp/bin/rtly"
+cat > "$tmp/bin/rtly" <<'EOF'
+#!/usr/bin/env bash
+if [ "$*" = "publish --help" ]; then
+  [ -n "${OLD:-}" ] || echo "  --folder <dir>"
+  exit 0
+fi
+printf '%s\n' "$*"
+EOF
 chmod +x "$tmp/bin/rtly"
 export PATH="$tmp/bin:$PATH"
 touch "$tmp/a.tgz" "$tmp/a.sig" "$tmp/a.claims"
@@ -32,6 +39,41 @@ check "publish --yes --archive $tmp/a b;id.tgz --signature $tmp/a.sig" \
 check "publish --yes --archive $tmp/a.tgz" "$(run "ARCHIVE=$tmp/a.tgz")" unsigned-archive
 check "publish --yes --archive $tmp/a.tgz --claims $tmp/a.claims" \
   "$(run "ARCHIVE=$tmp/a.tgz" "CLAIMS=$tmp/a.claims")" unsigned-archive-claims
+repo="$tmp/repo"
+mkdir -p "$repo/seeds/hex" "$repo/a b;id" "$tmp/outside" "$tmp/plain/pkg"
+git init -q "$repo"
+touch "$repo/file"
+printf '{"name":"github.com/acme/hex"}' >"$repo/seeds/hex/rattlery.json"
+printf '{"name":"github.com/Acme/Hex"}' >"$tmp/rattlery.json"
+tar -C "$tmp" -czf "$tmp/same.tgz" rattlery.json
+printf '{"name":"github.com/acme/other"}' >"$tmp/rattlery.json"
+tar -C "$tmp" -czf "$tmp/other.tgz" rattlery.json
+in_repo() { (cd "$repo" && run "$@"); }
+folder() { in_repo "ARCHIVE=$tmp/a.tgz" "FOLDER=$1"; }
+
+check "publish --yes --archive $tmp/a.tgz --folder seeds/hex" "$(folder seeds/hex)" archive-folder
+check "publish --yes --archive $tmp/a.tgz --folder a b;id" "$(folder "a b;id")" folder-no-injection
+check "publish --yes --archive $tmp/a.tgz" "$(folder "")" empty-folder
+check "publish --yes --archive $tmp/same.tgz --folder seeds/hex" \
+  "$(in_repo "ARCHIVE=$tmp/same.tgz" FOLDER=seeds/hex)" same-name
+check "::warning::folder seeds/hex holds github.com/acme/hex, but the archive publishes github.com/acme/other
+publish --yes --archive $tmp/other.tgz --folder seeds/hex" \
+  "$(in_repo "ARCHIVE=$tmp/other.tgz" FOLDER=seeds/hex)" other-name
+check "::warning::folder is only used with archive, so it is not used here
+publish --yes pkg" "$(in_repo PACKAGE_PATH=pkg FOLDER=nowhere)" folder-without-archive
+skipped() { printf '::warning::%s, so this is published without a folder\npublish --yes --archive %s' "$1" "$tmp/a.tgz"; }
+check "$(skipped "folder not found: nowhere")" "$(folder nowhere)" missing-folder
+check "$(skipped "folder is a file, not a directory: file")" "$(folder file)" file-folder
+check "$(skipped "folder must be relative to the workspace, not absolute: $repo/seeds")" \
+  "$(folder "$repo/seeds")" absolute-folder
+check "$(skipped "folder is not inside the checked-out repository: ../outside")" \
+  "$(folder ../outside)" leaving-folder
+check "$(skipped "folder is not inside the checked-out repository: pkg")" \
+  "$(cd "$tmp/plain" && run "ARCHIVE=$tmp/a.tgz" FOLDER=pkg)" folder-without-git
+check "$(skipped "folder needs rtly 0.20.0 or newer")" \
+  "$(in_repo "ARCHIVE=$tmp/a.tgz" FOLDER=seeds/hex OLD=1)" old-rtly
+check "publish --yes --archive $tmp/a.tgz" "$(in_repo "ARCHIVE=$tmp/a.tgz" OLD=1)" old-rtly-no-folder
+
 check "archive file not found: $tmp/none" \
   "$(run "ARCHIVE=$tmp/none" "SIGNATURE=$tmp/a.sig")" missing-archive
 check "signature file not found: $tmp/none" \
