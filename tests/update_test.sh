@@ -40,6 +40,8 @@ case "$1 $2" in
       chmod +x "$git/hooks/pre-push"
     fi
     [ -z "${BROKEN:-}" ] || exit 1
+    echo "cache=$(command -v bazel | grep -c bazel-cached || true)" >>"$PROBE.cache"
+    [ -z "${SAYS:-}" ] || { echo "$SAYS" >&2; exit 1; }
     [ -z "${GONE:-}" ] || { echo "there is no rattle_library //pkg:name" >&2; exit 1; }
     [ -z "${REFUSED:-}" ] || { echo "no rattle_library to claim: none" >&2; exit 1; }
     [ -z "${NOCLAIMS:-}" ] || { echo '{"properties":[],"unproved_modules":[]}'; exit 0; }
@@ -352,6 +354,35 @@ send PATH="$tmp/race:$PATH" || rc=$?
 check 1 $rc race-refused
 check "$(command git -C "$tmp/person" rev-parse HEAD)" "$(command git -C "$tmp/origin" rev-parse rtly/update)" race-keeps-the-commit
 check '' "$(cat "$tmp/gh.log")" race-no-call
+
+# A run that ends for want of room or network is no failed proof.
+for pair in 'disk|std.theorem.cache: No space left on device (os error 28)' \
+  'memory|ERROR: Checking the theorem of std failed: (Killed): rattle failed' \
+  'memory|Server terminated abruptly (error code: 14)' \
+  'network|java.io.IOException: Error downloading [https://example.com/x]: connect timed out'; do
+  forget
+  build
+  proof SAYS="${pair#*|}"
+  check "{\"outcome\":\"unfinished\",\"why\":\"${pair%%|*}\"}" "$VERDICT" "unfinished-${pair%%|*}"
+  send
+  check 1 "$(says 'The proofs were not checked:')" "not-checked-${pair%%|*}"
+  check 0 "$(says 'failed with these versions')" "not-failed-${pair%%|*}"
+done
+forget
+VERDICT='{"outcome":"unfinished","why":"<img>"}' send
+check '1 0' "$(says 'the check did not finish') $(says '<img>')" forged-why
+
+printf '#!/usr/bin/env bash\n' >"$tmp/bin/bazel"
+chmod +x "$tmp/bin/bazel"
+mkdir -p "$tmp/home"
+forget
+build CACHE=true HOME="$tmp/home"
+check cache=0 "$(cat "$tmp/probe.cache" | tail -n 1)" no-new-cache
+mkdir -p "$tmp/home/.cache/rtly-bazel/disk/ac"
+forget
+build CACHE=true HOME="$tmp/home"
+check cache=1 "$(tail -n 1 "$tmp/probe.cache")" restored-cache-used
+rm "$tmp/bin/bazel"
 
 check 1 "$(grep -c 'rtly update --latest' "$here/AGENTS.md")" agents-names-the-flags
 exit $fail
