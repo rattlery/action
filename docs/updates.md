@@ -28,7 +28,7 @@ New package code runs unattended and can read your repository, which matters for
 
 When a GitHub-hosted runner is short of disk for the proof check, the workflow removes preinstalled tools such as the Android SDK from it. `with: {free-disk: false}` keeps them.
 
-If the runner runs out of disk or memory, or a download fails, the pull request says the proofs were not checked, not that they failed.
+If the proof check runs out of disk or memory, or a download fails, the pull request says the proofs were not checked, not that they failed. If GitHub stops the whole build job, most often because the runner ran out of memory, no pull request is opened or updated. Only the run fails.
 
 The new packages build in a job that can only read. A second job, which runs none of their code, opens the pull request. The proof result comes from the first job. Run the workflow on the default branch only.
 

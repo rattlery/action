@@ -248,10 +248,38 @@ while IFS='|' read -r said why; do
     "cut-off summary $why"
   check 1 "$(grep -cF "$said" "$tmp/run/out")" "cut-off log $why"
 done <<'CUT'
-write: No space left on device|the runner ran out of disk space
-java.lang.OutOfMemoryError|the runner ran out of memory
-Error downloading [https://example.com/x.tar.gz]|a download failed
+ERROR: Writing file std.theorem failed: No space left on device|the runner ran out of disk space
+java.lang.OutOfMemoryError: Java heap space|the runner ran out of memory
+ERROR: java.io.IOException: Error downloading [https://example.com/x.tar.gz]|a download failed
 CUT
+# Whole logs: a proof error always makes a failure, and quoted code or test output decides nothing.
+. "$here/scripts/cutoff.sh"
+refused='error: postcondition does not hold
+  --> src/lib.rat:12:9
+12 |         return Err("Connection refused");
+   |                ^^^ java.lang.OutOfMemoryError, No space left on device (os error 28)
+ERROR: Build did NOT complete successfully'
+fetch='ERROR: java.io.IOException: Error downloading [https://example.com/x.tar.gz]: connect timed out
+ERROR: Build did NOT complete successfully'
+full="error: no checked file could be written for module std'1: std.theorem.cache: No space left on device (os error 28)"
+printed='==================== Test output for //:prints:
+ERROR: Connection refused
+java.lang.OutOfMemoryError
+error: No space left on device
+================================================================================
+ERROR: Build did NOT complete successfully'
+logged() {
+  printf '%s\n' "${@:2}" >"$tmp/cut.log"
+  check "$1" "$(cut_off "$tmp/cut.log")" "log $case"
+}
+case=quoted-source logged "" "$refused"
+case=cut-off logged network "rtly: The Bazel build failed. Its first error is below." "exit status 1: $fetch"
+case=proof-and-cut-off logged "" "$refused" "$fetch"
+case=proof-and-full-disk logged "" "$full" "exit status 1: error[E01]: assertion failed"
+case=full-disk logged disk "exit status 1: $full" "ERROR: Build did NOT complete successfully"
+case=test-prints logged "" "$printed"
+case=test-prints-then-cut-off logged network "$printed" "$fetch"
+case=printed-outside-bazel logged "" "Connection refused" "    ERROR: Connection refused" "12 | No space left on device"
 check "proved=1 total=1 label=proofs: proved" \
   "$(status 'CLAIMS={"properties":[{"name":"a","status":"proved"}]}' >/dev/null; outputs)" outputs-proved
 check "proved=0 total=0 label=proofs: none" \

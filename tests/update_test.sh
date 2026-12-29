@@ -356,7 +356,7 @@ check "$(command git -C "$tmp/person" rev-parse HEAD)" "$(command git -C "$tmp/o
 check '' "$(cat "$tmp/gh.log")" race-no-call
 
 # A run that ends for want of room or network is no failed proof.
-for pair in 'disk|std.theorem.cache: No space left on device (os error 28)' \
+for pair in 'disk|error: std.theorem.cache: No space left on device (os error 28)' \
   'memory|ERROR: Checking the theorem of std failed: (Killed): rattle failed' \
   'memory|Server terminated abruptly (error code: 14)' \
   'network|java.io.IOException: Error downloading [https://example.com/x]: connect timed out'; do
