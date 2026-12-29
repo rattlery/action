@@ -7,6 +7,15 @@ report=$RUNNER_TEMP/contracts.md
 work=$RUNNER_TEMP/contracts
 rm -rf "$report" "$work"
 
+# With fail_on_weaker on, rtly diff exits 8 and still prints the changes.
+gated() {
+  local pkg=$1 rc=0
+  shift
+  (cd "$pkg" && rtly diff "$@" --json) || rc=$?
+  [ "$rc" -eq 8 ] || return "$rc"
+  : >"$work/weaker"
+}
+
 own() {
   local pkg=$1 base=$2 out
   if [ ! -f "$RUNNER_TEMP/claims.json" ]; then
@@ -22,7 +31,7 @@ own() {
   else
     echo '{"properties":[]}' >"$work/run/claims.json"
   fi
-  if ! out=$(cd "$pkg" && rtly diff --claims "$work/run/claims.json" "$RUNNER_TEMP/claims.json" --json); then
+  if ! out=$(gated "$pkg" --claims "$work/run/claims.json" "$RUNNER_TEMP/claims.json"); then
     echo "Your own contracts were not compared: \`rtly diff --claims\` needs rtly 0.14 or newer, see the log of this step."
     return
   fi
@@ -45,7 +54,7 @@ dependencies() {
     old=$(awk -v n="$name" '$1 == n { print $2 }' <<<"$before")
     [ -n "$old" ] && [ "$old" != "$new" ] || continue
     safe "$name" "$old" "$new" || continue
-    if out=$(cd "$pkg" && rtly diff "$name" "$old" "$new" --json) &&
+    if out=$(gated "$pkg" "$name" "$old" "$new") &&
       changes=$(render --argjson new false <<<"$out"); then
       [ -z "$changes" ] || text+="$name $old to $new"$'\n'"$changes"$'\n'
     else
@@ -75,7 +84,7 @@ compare() {
   cat "$report" >>"$GITHUB_STEP_SUMMARY"
 }
 
-# It informs and never fails the job. A subshell keeps set -e on inside compare.
+# It fails the job only for fail_on_weaker. A subshell keeps set -e on inside compare.
 set +e
 (
   set -e
@@ -83,4 +92,8 @@ set +e
 )
 rc=$?
 [ "$rc" -eq 0 ] || echo "::warning::The contract comparison did not run, see this step's log."
+if [ -f "$work/weaker" ]; then
+  echo "::error::A contract got weaker or lost its proof, and fail_on_weaker in rtly.toml is on. The contract changes above say which."
+  exit 8
+fi
 exit 0

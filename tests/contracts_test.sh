@@ -10,6 +10,7 @@ mkdir -p "$tmp/bin" "$tmp/run" "$tmp/repo/pkg"
 printf '#!/usr/bin/env bash\n"%s" "$@" | tr -d "\\r"\n' "$(command -v jq)" >"$tmp/bin/jq"
 cat >"$tmp/bin/rtly" <<'EOF'
 #!/usr/bin/env bash
+[[ $1 != diff || -z ${GATED:-} ]] || trap 'exit 8' EXIT
 case "$1 $2" in
   "claims "*) [ -z "${BROKEN:-}" ] || exit 1; echo '{"properties":[]}' ;;
   "list --json")
@@ -106,6 +107,13 @@ echo '[]' >"$tmp/comments"
 NONE=1 comment RUN_URL=u
 check '' "$(cat "$tmp/gh.log")" no-comment-made
 
+rc=0
+compare GATED=1 || rc=$?
+check 8 $rc gate-fails
+check 1 "$(grep -c '::error::.*fail_on_weaker in rtly.toml is on' "$tmp/run/out")" gate-says
+check 1 "$(says 'e: proved before, now assumed')" gate-keeps-dependency
+check 1 "$(says 'b: proved before, now missing')" gate-keeps-own
+check 0 "$(says 'not be compared')" gate-not-mislabelled
 compare OLD=1
 check 1 "$(says 'needs rtly 0.14 or newer')" old-rtly
 check 1 "$(says 'github.com/a/dep 1.0.0')" old-rtly-dependency
