@@ -55,7 +55,7 @@ jobs:
 
 Several packages in one repository? Each package page links to its folder. When you publish a prebuilt `archive`, [name that `folder`](docs/folder.md).
 
-It also sets up [your own bazel steps](docs/toolchain.md) with the Rattle toolchain (`toolchain: true`), shows [contract changes on pull requests](docs/contracts.md) (`contracts: true`), opens [weekly package updates](docs/updates.md) as one pull request with a workflow you call, and keeps [a Bazel cache](docs/cache.md) between runs (`cache: false` turns it off).
+It runs [your tests](docs/tests.md) in CI (`test: true`). It also sets up [your own bazel steps](docs/toolchain.md) with the Rattle toolchain (`toolchain: true`), shows [contract changes on pull requests](docs/contracts.md) (`contracts: true`), opens [weekly package updates](docs/updates.md) as one pull request with a workflow you call, and keeps [a Bazel cache](docs/cache.md) between runs (`cache: false` turns it off).
 
 [All inputs](action.yml), such as `min-proved` and `path` · [Pull request labels](docs/labels.md) · [README badges](docs/badges.md) · [Docs](https://rattlery.dev/publish-actions) · [Why Rattlery](https://rattlery.dev/why) · [Security policy](.github/SECURITY.md)
 
