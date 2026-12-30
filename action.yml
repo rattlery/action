@@ -7,7 +7,7 @@ branding:
 inputs:
   version:
     description: rtly version to install, with or without the leading v, or latest.
-    default: v0.21.0
+    default: v0.22.0
   publish:
     description: Run rtly publish after installing. Needs id-token write permission.
     default: "false"
@@ -17,18 +17,25 @@ inputs:
   prove:
     description: Build and prove the package without publishing. Needs no id-token permission.
     default: "false"
+  test:
+    description: >-
+      Run rtly test: the package's tests and proofs. With rtly 0.23.0 or newer, in the environment of
+      .devcontainer/rtly/devcontainer.json when the package has one. Needs no secret.
+    default: "false"
   toolchain:
     description: >-
       Make bazel in later steps of the job use the Rattle toolchain, without changing MODULE.bazel.
       Needs rtly 0.16.0 or newer.
     default: "false"
   cache:
-    description: With prove or toolchain, keep the Bazel disk cache between runs. Only the default branch saves it.
+    description: >-
+      With prove, test or toolchain, keep the Bazel disk cache between runs. Only the default branch saves it.
     default: "true"
   free-disk:
     description: >-
       Remove preinstalled tools such as the Android SDK when a GitHub-hosted runner has under 20 GB free.
-      auto does so only before a first proof (prove, publish, toolchain and update), true in every job, false never.
+      auto does so only before a first proof (prove, test, publish, toolchain and update), true in every job,
+      false never.
     default: auto
   min-proved:
     description: With prove, fail when fewer properties than this are proved.
@@ -112,7 +119,9 @@ runs:
         echo "$RTLY_INSTALL" >> "$GITHUB_PATH"
     - name: Install the toolchain
       id: toolchain
-      if: inputs.prove == 'true' || inputs.toolchain == 'true' || inputs.update == 'true'
+      if: >-
+        inputs.prove == 'true' || inputs.test == 'true' || inputs.toolchain == 'true' ||
+        inputs.update == 'true'
       shell: bash
       env:
         PACKAGE_PATH: ${{ inputs.path }}
@@ -125,7 +134,8 @@ runs:
     # Only a run of the default branch's own code saves, so pull_request_target and update never do.
     - name: Restore and save the Bazel cache
       if: >-
-        (inputs.prove == 'true' || inputs.toolchain == 'true') && inputs.update != 'true' &&
+        (inputs.prove == 'true' || inputs.test == 'true' || inputs.toolchain == 'true') &&
+        inputs.update != 'true' &&
         inputs.cache == 'true' &&
         github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
         (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -138,7 +148,8 @@ runs:
         restore-keys: ${{ steps.toolchain.outputs.restore-key }}
     - name: Restore the Bazel cache
       if: >-
-        (inputs.prove == 'true' || inputs.toolchain == 'true' || inputs.update == 'true') &&
+        (inputs.prove == 'true' || inputs.test == 'true' || inputs.toolchain == 'true' ||
+        inputs.update == 'true') &&
         inputs.cache == 'true' && !(inputs.update != 'true' &&
         github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
         (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
@@ -155,12 +166,14 @@ runs:
         CACHE: ${{ inputs.cache }}
         FREE_DISK: ${{ inputs.free-disk }}
         PROVES: >-
-          ${{ inputs.prove == 'true' || inputs.toolchain == 'true' ||
+          ${{ inputs.prove == 'true' || inputs.test == 'true' || inputs.toolchain == 'true' ||
           (inputs.publish == 'true' && inputs.archive == '') }}
         ACTION_PATH: ${{ github.action_path }}
       run: bash "$ACTION_PATH/scripts/room.sh"
     - name: Check the memory
-      if: inputs.prove == 'true' || (inputs.publish == 'true' && inputs.archive == '')
+      if: >-
+        inputs.prove == 'true' || inputs.test == 'true' ||
+        (inputs.publish == 'true' && inputs.archive == '')
       shell: bash
       env:
         CACHE: ${{ inputs.cache }}
@@ -240,3 +253,12 @@ runs:
         FOLDER: ${{ inputs.folder }}
         ACTION_PATH: ${{ github.action_path }}
       run: bash "$ACTION_PATH/scripts/publish.sh"
+    # After publishing, so a failed test never stops it.
+    - name: Test
+      if: inputs.test == 'true'
+      shell: bash
+      env:
+        PACKAGE_PATH: ${{ inputs.path }}
+        CACHE: ${{ inputs.cache }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: exec bash "$ACTION_PATH/scripts/test.sh"

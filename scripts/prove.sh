@@ -2,6 +2,7 @@
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/badges.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/cutoff.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/cached.sh"
 output=${GITHUB_OUTPUT:-/dev/null}
 
 min=${MIN_PROVED:-0}
@@ -44,22 +45,7 @@ if [ -f "$root/MODULE.bazel" ]; then
   fi
 fi
 
-# rtly can ignore every rc file, so the cache flags go on Bazel's command line.
-cache=${CACHE:-true}
-if [ "${cache,,}" = true ] && real=$(command -v bazel); then
-  mkdir -p "$RUNNER_TEMP/bazel-cached"
-  cat >"$RUNNER_TEMP/bazel-cached/bazel" <<EOF
-#!/usr/bin/env bash
-case " \$* " in
-  *" build "* | *" test "*)
-    exec "$real" "\$@" "--disk_cache=$HOME/.cache/rtly-bazel/disk" "--repository_cache=$HOME/.cache/rtly-bazel/repos"
-    ;;
-esac
-exec "$real" "\$@"
-EOF
-  chmod +x "$RUNNER_TEMP/bazel-cached/bazel"
-  PATH="$RUNNER_TEMP/bazel-cached:$PATH"
-fi
+cached_bazel
 
 # rtly before 0.11 has no --json here and prints JSON without it.
 json=
