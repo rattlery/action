@@ -88,7 +88,7 @@ check 0 "$(says 'was not used')" inside-environment
 mkdir -p "$tmp/proj/pkg/.devcontainer"
 mv "$tmp/proj/.devcontainer/rtly" "$tmp/proj/pkg/.devcontainer/"
 run
-check 1 "$(says 'next to `MODULE.bazel`')" below-the-module
+check 1 "$(says 'not one in a folder below it')" below-the-module
 check 0 "$(says 'says why')" below-no-log-claim
 run RC=4
 check 4 $rc keeps-code
