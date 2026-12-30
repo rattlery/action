@@ -260,4 +260,4 @@ runs:
         PACKAGE_PATH: ${{ inputs.path }}
         CACHE: ${{ inputs.cache }}
         ACTION_PATH: ${{ github.action_path }}
-      run: bash "$ACTION_PATH/scripts/test.sh"
+      run: exec bash "$ACTION_PATH/scripts/test.sh"
