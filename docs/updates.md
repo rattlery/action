@@ -15,7 +15,7 @@ jobs:
     permissions:
       contents: write # pushes the update branch
       pull-requests: write # opens the pull request
-    uses: rattlery/action/.github/workflows/update.yml@9c8f37fbd20afb65ebc871b880e286ccfab48fd6 # v0.9.1
+    uses: rattlery/action/.github/workflows/update.yml@39d8b29c5ab4f343a8a4f46b0abbf3098095cd71 # v0.10.0
 ```
 
 The build job needs about 16 GB of memory, so in a private repository, where GitHub's standard runner has 8 GB, name a larger runner of yours with `with: {runner: my-16gb-runner}` under `uses`.
