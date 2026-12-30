@@ -94,4 +94,11 @@ run RC=4
 check 4 $rc keeps-code
 check 1 "$(says 'exit code 4')" says-code
 
+uncached=$(awk '
+  function step() { if (s ~ /uses: actions\/cache/ && s !~ /inputs\.cache == .true./) print name; s = ""; name = $0 }
+  /^    - / { step() }
+  { s = s "\n" $0 }
+  END { step() }' "$here/action.yml")
+check '' "$uncached" cache-steps-honour-cache-false
+
 exit $fail

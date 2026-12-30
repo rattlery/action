@@ -19,7 +19,7 @@ inputs:
     default: "false"
   test:
     description: >-
-      Run rtly test: the package's tests and proofs. With rtly 0.22.0 or newer, in the environment of
+      Run rtly test: the package's tests and proofs. With rtly 0.23.0 or newer, in the environment of
       .devcontainer/rtly/devcontainer.json when the package has one. Needs no secret.
     default: "false"
   toolchain:
@@ -149,7 +149,8 @@ runs:
     - name: Restore the Bazel cache
       if: >-
         (inputs.prove == 'true' || inputs.test == 'true' || inputs.toolchain == 'true' ||
-        inputs.update == 'true') && !(inputs.update != 'true' &&
+        inputs.update == 'true') &&
+        inputs.cache == 'true' && !(inputs.update != 'true' &&
         github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
         (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
