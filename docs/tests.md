@@ -2,7 +2,7 @@
 
 `test: true` runs `rtly test` in `path` on your runner: your package's tests and proofs. With rtly 0.22.0 or newer, a package with `.devcontainer/rtly/devcontainer.json` has its tests run in that environment, and the job summary says when they did not. A failed setup command, test or proof fails the job. Exit code 7 means the tests could not run.
 
-Give it a job of its own with `contents: read`, as below, and never run it on `pull_request_target`: setup commands and tests are code, and in a job that also publishes a failed test stops the publish. They get only a short list of the runner's variables, so your workflow's `env` does not reach them. The job needs no secret, so it works on pull requests from forks.
+Give it a workflow of its own with `contents: read`, as below: a failed test then never stops publishing. In a step with `publish: true` the publish comes first, and a publish step after this action is skipped when a test fails. Never run it on `pull_request_target`: setup commands and tests are code. They run as the runner's user and can reach its files, so run them in a job without publish rights. They get only a short list of the runner's variables, so your workflow's `env` does not reach them. The job needs no secret, so it works on pull requests from forks.
 
 ```yaml
 on: {pull_request: {}, push: {branches: [main]}}
@@ -17,4 +17,4 @@ jobs:
         with: {test: true}
 ```
 
-Proofs need about 16 GB of memory, which GitHub's standard runner has in public repositories but not in private ones (8 GB), so there set `runs-on` to a larger runner of yours. Tests are your own check: a job of their own does not hold up publishing, and Rattlery shows nothing of them.
+Proofs need about 16 GB of memory, which GitHub's standard runner has in public repositories but not in private ones (8 GB), so there set `runs-on` to a larger runner of yours. Tests are your own check: Rattlery shows nothing of them.

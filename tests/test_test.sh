@@ -85,6 +85,11 @@ run
 check 1 "$(says 'was not used')" outside-environment
 run "SAYS=Environment from .devcontainer/rtly/devcontainer.json: image postgres:17"
 check 0 "$(says 'was not used')" inside-environment
+mkdir -p "$tmp/proj/pkg/.devcontainer"
+mv "$tmp/proj/.devcontainer/rtly" "$tmp/proj/pkg/.devcontainer/"
+run
+check 1 "$(says 'next to `MODULE.bazel`')" below-the-module
+check 0 "$(says 'says why')" below-no-log-claim
 run RC=4
 check 4 $rc keeps-code
 check 1 "$(says 'exit code 4')" says-code

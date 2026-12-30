@@ -55,8 +55,12 @@ root=$PWD
 while [ ! -f "$root/MODULE.bazel" ] && [ "$root" != "$(dirname "$root")" ]; do
   root=$(dirname "$root")
 done
-if { [ -f "$env_file" ] || [ -f "$root/$env_file" ]; } && ! said "Environment from $env_file: image "; then
-  text="$text The environment in \`$env_file\` was not used. The log of this step says why."
+if ! said "Environment from $env_file: image "; then
+  if [ -f "$root/$env_file" ]; then
+    text="$text The environment in \`$env_file\` was not used. The log of this step says why."
+  elif [ -f "$env_file" ]; then
+    text="$text The environment in \`$env_file\` was not used: rtly reads the one next to \`MODULE.bazel\`, not one in a folder below it."
+  fi
 fi
 printf '## Rattle tests\n\n%s\n' "$text" >>"$summary"
 exit "$rc"
