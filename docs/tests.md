@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - uses: rattlery/action@v0.10.0
-        with: {test: true, version: v0.23.0}
+        with: {test: true, version: v0.24.0}
 ```
 
 Proofs need about 16 GB of memory, which GitHub's standard runner has in public repositories but not in private ones (8 GB), so there set `runs-on` to a larger runner of yours. Tests are your own check: Rattlery shows nothing of them.
