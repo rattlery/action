@@ -10,6 +10,7 @@ printf '#!/usr/bin/env bash\necho "$*" >>"%s/bazel.log"\n' "$tmp" >"$tmp/bin/baz
 cat >"$tmp/bin/rtly" <<EOF
 #!/usr/bin/env bash
 echo "\$* in \$(basename "\$PWD")" >"$tmp/rtly.args"
+echo "\${RTLY_DOWNLOAD_COMPILER-}" >"$tmp/allowed"
 # The job's secrets and command files, in this process and in the one that started it.
 { env; cat /proc/\$\$/environ /proc/\$PPID/environ 2>/dev/null | tr '\\0' '\\n'; } |
   grep -E 'secret-|^GITHUB_(ENV|PATH|OUTPUT|STEP_SUMMARY)=' >"$tmp/leaked"
@@ -54,6 +55,8 @@ check 0 $rc passes
 check 'test in pkg' "$(cat "$tmp/rtly.args")" runs-in-path
 check '' "$(cat "$tmp/leaked")" no-token
 check 0 "$(grep -c '::warning::' "$tmp/out" || true)" no-warning
+run RTLY_DOWNLOAD_COMPILER=1
+check 1 "$(cat "$tmp/allowed")" download-allowed
 run ACTIONS_ID_TOKEN_REQUEST_URL=secret-e ACTIONS_ID_TOKEN_REQUEST_TOKEN=secret-f
 check 0 $rc warns-only
 check 1 "$(grep -c '::warning::This job can ask for an ID token' "$tmp/out")" warning
