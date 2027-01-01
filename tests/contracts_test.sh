@@ -111,6 +111,11 @@ rc=0
 compare GATED=1 || rc=$?
 check 8 $rc gate-fails
 check 1 "$(grep -c '::error::.*fail_on_weaker in rtly.toml is on' "$tmp/run/out")" gate-says
+check yes "$(awk '
+  /^::stop-commands::/ { if (off != "") bad = 1; off = substr($0, 18); n++ }
+  off != "" && $0 == "::" off "::" { off = "" }
+  off != "" && /^::(error|warning)::/ { bad = 1 }
+  END { print (n > 0 && off == "" && !bad) ? "yes" : "no" }' "$tmp/run/out")" commands-back-before-own
 check 1 "$(says 'e: proved before, now assumed')" gate-keeps-dependency
 check 1 "$(says 'b: proved before, now missing')" gate-keeps-own
 check 0 "$(says 'not be compared')" gate-not-mislabelled

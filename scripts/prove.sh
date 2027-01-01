@@ -3,6 +3,7 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/badges.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/cutoff.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/cached.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/mute.sh"
 output=${GITHUB_OUTPUT:-/dev/null}
 
 min=${MIN_PROVED:-0}
@@ -91,13 +92,11 @@ last_lines() {
   printf '\nThe last lines of the log:\n\n<pre>\n%s\n</pre>\n' "$lines"
 }
 
-# The runner obeys "::" lines in the log, so it is told to ignore them while package text is printed.
-stop=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-echo "::stop-commands::$stop" >&2
+claims() {
+  rtly claims ${json:+"$json"} ${report:+"$report"} "$dir" 2>&1 >"$RUNNER_TEMP/claims.json" | tee "$RUNNER_TEMP/claims.err" >&2
+}
 failed=
-rtly claims ${json:+"$json"} ${report:+"$report"} "$dir" 2>&1 >"$RUNNER_TEMP/claims.json" | tee "$RUNNER_TEMP/claims.err" >&2 || failed=1
-# The newline ends a last line the proof left open.
-printf '\n::%s::\n' "$stop" >&2
+muted claims || failed=1
 
 if [ -n "$failed" ]; then
   why=$(cut_off "$RUNNER_TEMP/claims.err")

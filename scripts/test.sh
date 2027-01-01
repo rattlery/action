@@ -19,12 +19,14 @@ fi
 summary=$2
 . "$here/cutoff.sh"
 . "$here/cached.sh"
+. "$here/mute.sh"
 
 cd "${PACKAGE_PATH:-.}"
 cached_bazel
 log=$RUNNER_TEMP/test.log
 rc=0
-rtly test 2>&1 | tee "$log" || rc=$?
+testing() { rtly test 2>&1 | tee "$log"; }
+muted testing || rc=$?
 
 # rtly has one exit code for a failed setup command, test and proof, so its words tell them apart.
 said() { grep -qF -- "$1" "$log"; }
