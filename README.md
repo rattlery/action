@@ -21,7 +21,7 @@ rtly downloads its Rattle compiler only after a yes, and in CI there's nobody to
 
 ## Prove pull requests
 
-It works on forks too. The job summary lists every property and whether it is proved, and adds rtly's proof report when your rtly can write one. Pin a tag, or a full commit SHA. With rtly 0.19 and later, a folder without `MODULE.bazel` has no proof claims, so any `min-proved` above 0 fails there.
+It works on forks too. The job summary lists every property and whether it is proved, and adds rtly's proof report when your rtly can write one. A failed run shows the last lines of the log instead of the list. With rtly 0.19 and later, a folder without `MODULE.bazel` has no proof claims, so any `min-proved` above 0 fails there.
 
 ```yaml
 on: {pull_request: {}, push: {branches: [main]}}
@@ -31,7 +31,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.10.2
+        with: {persist-credentials: false}
+      - uses: rattlery/action@b71e0b16e61c4781481e80cbc30384a0357dee67 # v0.10.2
         with: {prove: true}
 ```
 
@@ -39,7 +40,7 @@ Proving needs about 16 GB of memory, which GitHub's standard runner has in publi
 
 ## Publish
 
-`rtly init --ci` writes `rattlery.json` and a full publish workflow for you, on Windows, macOS and Linux. Then a version tag publishes, and the workflow's OIDC identity signs you in. At the hourly publish limit, rtly 0.18 and later waits up to 65 minutes unless the job sets `RTLY_WAIT_FOR_LIMIT: 0`. The short form is below. `rtly publish` proves in a later step, so `free-disk: true` makes room for it on a runner short of disk.
+`rtly init --ci` writes `rattlery.json` and a full publish workflow for you, on Windows, macOS and Linux. Then a version tag publishes, and the workflow's OIDC identity signs you in. It also writes `rtly-test.yml`, which already proves every pull request, so do not add the prove workflow above as well. At the hourly publish limit, rtly 0.18 and later waits up to 65 minutes unless the job sets `RTLY_WAIT_FOR_LIMIT: 0`. The short form is below. `rtly publish` proves in a later step, so `free-disk: true` makes room for it on a runner short of disk.
 
 ```yaml
 on: {push: {tags: ["v[0-9]+.[0-9]+.[0-9]+*"]}}
@@ -49,8 +50,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
       - uses: rattlery/action@b71e0b16e61c4781481e80cbc30384a0357dee67 # v0.10.2
         with: {free-disk: true}
+      - name: Check the tag against rattlery.json
+        if: github.ref_type == 'tag'
+        env:
+          REF: ${{ github.ref_name }}
+        run: |
+          version="$(tr -d ' \t\r\n' <rattlery.json |
+            sed 's/{[^{}]*"manifest":[^{}]*}//g' |
+            sed -n 's/.*"version":"\([^"]*\)".*/\1/p')"
+          tag="${REF#}"
+          if [ -n "$REF" ] && [ -z "$version" ]; then
+            echo "cannot read the version from rattlery.json"
+            exit 1
+          fi
+          if [ -n "$REF" ] && [ "${tag#v}" != "$version" ]; then
+            echo "tag $REF but rattlery.json says $version. Nothing was published."
+            echo "Delete this tag, run rtly bump <version>, commit and push the new tag."
+            exit 1
+          fi
       - run: rtly toolchain install && echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
       - run: rtly publish --yes
 ```
