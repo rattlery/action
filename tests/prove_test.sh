@@ -267,6 +267,10 @@ check 1 "$(status MIN_PROVED=two)" min-invalid
 check 1 "$(status BROKEN=1)" build-fails
 check 1 "$(grep -c 'proof failed' "$tmp/run/summary")" failure-summary
 check "label=proofs: failed" "$(status BROKEN=1 >/dev/null; outputs)" outputs-failed
+hostile=$'\x1b[31m</pre> [x](y) ``` & done\x1b[0m\r'
+check 1 "$(status BROKEN=1 "SAYS=$hostile")" log-in-summary-fails
+check '&lt;/pre&gt; [x](y) ``` &amp; done' "$(grep -F '[x]' "$tmp/run/summary")" log-escaped
+check 1 "$(grep -cx '</pre>' "$tmp/run/summary")" log-closed-once
 while IFS='|' read -r said why; do
   check 1 "$(status BROKEN=1 "SAYS=$said")" "cut-off exit $why"
   check "" "$(outputs)" "cut-off no label $why"

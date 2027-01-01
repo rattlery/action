@@ -81,6 +81,15 @@ proof_report() {
   } >>"$out"
 }
 
+# The log holds package text, so the summary shows it escaped inside <pre>, never as Markdown.
+last_lines() {
+  local lines
+  lines=$(LC_ALL=C sed $'s/\x1b\\[[0-9;]*m//g' "$RUNNER_TEMP/claims.err" | LC_ALL=C tr -d '\000-\010\013-\037\177' |
+    tail -n 20 | LC_ALL=C cut -c1-200 | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+  [ -n "$lines" ] || return 0
+  printf '\nThe last lines of the log:\n\n<pre>\n%s\n</pre>\n' "$lines"
+}
+
 if ! rtly claims ${json:+"$json"} ${report:+"$report"} "$dir" 2>&1 >"$RUNNER_TEMP/claims.json" | tee "$RUNNER_TEMP/claims.err" >&2; then
   why=$(cut_off "$RUNNER_TEMP/claims.err")
   if [ -n "$why" ]; then
@@ -94,7 +103,10 @@ if ! rtly claims ${json:+"$json"} ${report:+"$report"} "$dir" 2>&1 >"$RUNNER_TEM
     proof_report
   else
     echo "label=proofs: failed" >>"$output"
-    printf '## Rattle proofs\n\nThe build or a proof failed. The log of this step says where.\n' >>"$GITHUB_STEP_SUMMARY"
+    {
+      printf '## Rattle proofs\n\nThe build or a proof failed. The log of this step says where.\n'
+      last_lines
+    } >>"$GITHUB_STEP_SUMMARY"
     proof_report
   fi
   exit 1
