@@ -15,7 +15,12 @@ jobs:
       matrix:
         case: [passes, fails, nolib]
     runs-on: ubuntu-latest
+    env:
+      TRIAL_CASE: ${{ matrix.case }}
+      TRIAL_SECRET: trial&made<up-4711
     steps:
+      - name: Register the made-up secret
+        run: echo "::add-mask::$TRIAL_SECRET"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -34,7 +39,8 @@ jobs:
           GOWORK: "off"
         run: |
           cd .rtly-main-src
-          go build -trimpath -o "$GITHUB_WORKSPACE/.rtly-main/rtly" ./cmd/rtly
+          go build -trimpath -o "$GITHUB_WORKSPACE/.rtly-main/rtly.real" ./cmd/rtly
+          install -m 755 "$GITHUB_WORKSPACE/trial/shim.sh" "$GITHUB_WORKSPACE/.rtly-main/rtly"
       - name: Prove
         id: prove
         continue-on-error: true
@@ -58,7 +64,7 @@ jobs:
           cp "$RUNNER_TEMP/claims.json" "$RUNNER_TEMP/came-out/claims.json" || true
           for file in "$RUNNER_TEMP"/came-out/*; do
             echo "::group::$(basename "$file")"
-            cat "$file"
+            sed 's/^/| /' "$file"
             echo
             echo "::endgroup::"
           done
