@@ -17,7 +17,8 @@ case "$1 $2" in
     echo ".rtly" >.bazelignore
     [ -z "${CRLF:-}" ] || printf '.rtly\r\n' >.bazelignore
     echo stray >stray
-    [ -n "${CURRENT:-}" ] || echo 1.1.0 >rtly.lock ;;
+    [ -n "${CURRENT:-}" ] || echo 1.1.0 >rtly.lock
+    [ -z "${GATED:-}" ] || exit "$GATED" ;;
   "diff github.com/acme/lib")
     if [ -n "${NODIFF:-}" ]; then
       exit 1
@@ -137,6 +138,22 @@ echo '[]' >"$tmp/closed"
 build CURRENT=1
 check 0 "$(find "$tmp/run/in" -type f | wc -l | tr -d ' ')" tidy-only-no-pull-request
 check '' "$(cat "$tmp/run/output" 2>/dev/null)" tidy-only-no-output
+
+gate() {
+  rm -rf "${tmp:?}/run"
+  mkdir -p "$tmp/run"
+  checkout build
+  rc=0
+  step build change GATED="$1" || rc=$?
+}
+gate 8
+check 8 $rc gate-exit-code
+check 1 "$(grep -c '^::error::No pull request was opened or updated. fail_on_weaker in rtly.toml is on' "$tmp/run/out")" gate-says
+check 1 "$(grep -c 'No pull request was opened or updated' "$tmp/run/summary")" gate-summary
+check '' "$(cat "$tmp/run/output" 2>/dev/null)" gate-no-output
+gate 4
+check 4 $rc other-exit-code
+check 0 "$(grep -c 'fail_on_weaker' "$tmp/run/out")" other-exit-says-nothing
 
 build
 send
