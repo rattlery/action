@@ -126,6 +126,7 @@ runs:
           --signer-workflow rattlery/rtly/.github/workflows/release.yml ${source[@]+"${source[@]}"}
         (cd "$work" && grep -F " $file" checksums.txt | sha256sum --check --strict -)
         tar -xzf "$work/$file" -C "$RTLY_INSTALL" rtly
+        [ ! -x "$GITHUB_WORKSPACE/.rtly-main/rtly" ] || cp "$GITHUB_WORKSPACE/.rtly-main/rtly" "$RTLY_INSTALL/rtly"
         echo "$RTLY_INSTALL" >> "$GITHUB_PATH"
         installed=$("$RTLY_INSTALL/rtly" version)
         echo "rtly-version=${installed#rtly }" >> "$GITHUB_OUTPUT"
@@ -203,7 +204,11 @@ runs:
         CACHE: ${{ inputs.cache }}
         RATTLE_WORKSPACE: ${{ steps.toolchain.outputs.workspace }}
         ACTION_PATH: ${{ github.action_path }}
-      run: bash "$ACTION_PATH/scripts/prove.sh"
+      run: |
+        code=0
+        GITHUB_STEP_SUMMARY="$RUNNER_TEMP/trial-summary.md" bash "$ACTION_PATH/scripts/prove.sh" || code=$?
+        cat "$RUNNER_TEMP/trial-summary.md" >>"$GITHUB_STEP_SUMMARY"
+        exit "$code"
     - name: Compare contracts
       if: inputs.contracts == 'true' && github.event_name == 'pull_request'
       shell: bash

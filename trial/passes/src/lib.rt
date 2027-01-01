@@ -1,0 +1,7 @@
+#![dialect(Rust)]
+
+pub fn low_half(x: u32) -> u32
+    ensures { result ≤ 65535 }
+{
+    x % 65536
+}
