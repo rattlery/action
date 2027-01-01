@@ -17,6 +17,8 @@
 
 [rtly](https://github.com/rattlery/rtly) is the package manager for [Rattle](https://github.com/anthropics/rattle), like pip, uv or cargo, and [Rattlery](https://rattlery.dev) is its registry. This action installs rtly, then proves your package or publishes it from an x86-64 Linux runner.
 
+The `rtly-version` output is the version it installed.
+
 rtly downloads its Rattle compiler only after a yes, and in CI there's nobody to ask. Using this action is that yes: it sets `RTLY_DOWNLOAD_COMPILER=1` for the rest of the job, unless you've set the variable yourself. In a job without the action, set `env: {RTLY_DOWNLOAD_COMPILER: 1}` or run `rtly toolchain install` first.
 
 ## Prove pull requests

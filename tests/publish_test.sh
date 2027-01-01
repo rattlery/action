@@ -101,4 +101,7 @@ check 1 "$(summary NAME=acme/widgets | grep -cF '](https://rattlery.dev/packages
 check "## Rattlery publish|Publishing failed. The log of this step says why." "$(summary BROKEN=1)" failure-summary
 check "## Published by rtly" "$(summary OWN=1)" rtly-summary-only
 
+default=$(awk '/^  version:/ { inside = 1 } inside && $1 == "default:" { print $2; exit }' "$here/action.yml")
+check 1 "$(grep -cF "inputs.version || '$default'" "$here/action.yml")" empty-version-default
+
 exit $fail
