@@ -53,6 +53,29 @@ if [[ $(rtly claims --help 2>/dev/null || true) == *--json* ]]; then
   json=--json
 fi
 
+# rtly 0.24.0 has no proof report, and the flag's name may still change.
+report_flag=--report
+proof_report() {
+  local out=${GITHUB_STEP_SUMMARY:-/dev/null} at=$dir
+  [ "$out" != /dev/null ] || return 0
+  [[ $(rtly check --help 2>/dev/null || true) == *"$report_flag"* ]] || return 0
+  if [ -f "$root/MODULE.bazel" ]; then
+    at=$root
+  else
+    while [ ! -f "$at/antt-project.json" ] && [ ! -f "$at/rattlery.json" ] && [ "$at" != "$(dirname "$at")" ]; do
+      at=$(dirname "$at")
+    done
+  fi
+  rm -f "$at/.rtly/report/report.md"
+  rtly check --proofs "$report_flag" "$dir" >&2 || true
+  if [ -f "$at/.rtly/report/report.md" ]; then
+    # GitHub drops a job summary over 1 MiB.
+    { echo; head -c 500000 "$at/.rtly/report/report.md"; } >>"$out"
+  else
+    echo "::warning::rtly check wrote no proof report, see the log of this step."
+  fi
+}
+
 if ! rtly claims ${json:+"$json"} "$dir" 2>&1 >"$RUNNER_TEMP/claims.json" | tee "$RUNNER_TEMP/claims.err" >&2; then
   why=$(cut_off "$RUNNER_TEMP/claims.err")
   if [ -n "$why" ]; then
@@ -62,6 +85,7 @@ if ! rtly claims ${json:+"$json"} "$dir" 2>&1 >"$RUNNER_TEMP/claims.json" | tee 
   else
     echo "label=proofs: failed" >>"$output"
     printf '## Rattle proofs\n\nThe build or a proof failed. The log of this step says where.\n' >>"$GITHUB_STEP_SUMMARY"
+    proof_report
   fi
   exit 1
 fi
@@ -81,6 +105,7 @@ echo "$line"
     badges "$name"
   fi
 } >>"$GITHUB_STEP_SUMMARY"
+proof_report
 
 label=partial
 if [ "$total" -eq 0 ]; then
