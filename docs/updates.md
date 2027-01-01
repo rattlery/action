@@ -15,7 +15,7 @@ jobs:
     permissions:
       contents: write # pushes the update branch
       pull-requests: write # opens the pull request
-    uses: rattlery/action/.github/workflows/update.yml@39d8b29c5ab4f343a8a4f46b0abbf3098095cd71 # v0.10.0
+    uses: rattlery/action/.github/workflows/update.yml@b71e0b16e61c4781481e80cbc30384a0357dee67 # v0.10.2
 ```
 
 The build job needs about 16 GB of memory, so in a private repository, where GitHub's standard runner has 8 GB, name a larger runner of yours with `with: {runner: my-16gb-runner}` under `uses`.
@@ -26,7 +26,7 @@ In your repository, turn on "Allow GitHub Actions to create and approve pull req
 
 New package code runs unattended and can read your repository, which matters for a private one. A hostile version can fake the proof result, so your own CI is the check.
 
-When a GitHub-hosted runner is short of disk for the proof check, the workflow removes preinstalled tools such as the Android SDK from it. `with: {free-disk: false}` keeps them.
+When a GitHub-hosted runner is short of disk for the proof check, the workflow removes preinstalled tools such as the Android SDK from it. `with: {free-disk: "false"}` keeps them.
 
 If the proof check runs out of disk or memory, or a download fails, the pull request says the proofs were not checked, not that they failed. If GitHub stops the whole build job, most often because the runner ran out of memory, no pull request is opened or updated. Only the run fails.
 
