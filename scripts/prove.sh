@@ -81,16 +81,25 @@ proof_report() {
   } >>"$out"
 }
 
+# A cut line can split a secret, which GitHub then no longer masks, so a long one is left out whole.
 # The log holds package text, so the summary shows it escaped inside <pre>, never as Markdown.
 last_lines() {
   local lines
   lines=$(LC_ALL=C sed $'s/\x1b\\[[0-9;]*m//g' "$RUNNER_TEMP/claims.err" | LC_ALL=C tr -d '\000-\010\013-\037\177' |
-    tail -n 20 | LC_ALL=C cut -c1-200 | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+    tail -n 20 | LC_ALL=C awk 'length > 2000 { $0 = "(long line left out)" } 1' | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
   [ -n "$lines" ] || return 0
   printf '\nThe last lines of the log:\n\n<pre>\n%s\n</pre>\n' "$lines"
 }
 
-if ! rtly claims ${json:+"$json"} ${report:+"$report"} "$dir" 2>&1 >"$RUNNER_TEMP/claims.json" | tee "$RUNNER_TEMP/claims.err" >&2; then
+# The runner obeys "::" lines in the log, so it is told to ignore them while package text is printed.
+stop=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+echo "::stop-commands::$stop" >&2
+failed=
+rtly claims ${json:+"$json"} ${report:+"$report"} "$dir" 2>&1 >"$RUNNER_TEMP/claims.json" | tee "$RUNNER_TEMP/claims.err" >&2 || failed=1
+# The newline ends a last line the proof left open.
+printf '\n::%s::\n' "$stop" >&2
+
+if [ -n "$failed" ]; then
   why=$(cut_off "$RUNNER_TEMP/claims.err")
   if [ -n "$why" ]; then
     text="**The proofs were not checked:** $(reason "$why"). This says nothing about the proofs."

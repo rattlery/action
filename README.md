@@ -21,7 +21,7 @@ rtly downloads its Rattle compiler only after a yes, and in CI there's nobody to
 
 ## Prove pull requests
 
-It works on forks too. The job summary lists every property and whether it is proved, and adds rtly's proof report when your rtly can write one. A failed run shows the last lines of the log instead of the list. With rtly 0.19 and later, a folder without `MODULE.bazel` has no proof claims, so any `min-proved` above 0 fails there.
+It works on forks too. The job summary lists every property and whether it is proved, and adds rtly's proof report when your rtly can write one. A failed proof shows the last lines of the log instead of the list. With rtly 0.19 and later, a folder without `MODULE.bazel` has no proof claims, so any `min-proved` above 0 fails there.
 
 ```yaml
 on: {pull_request: {}, push: {branches: [main]}}

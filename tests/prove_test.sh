@@ -221,7 +221,7 @@ check "::warning::free-disk must be auto, true or false, so auto is used: yes" "
   room-unknown-value-warns
 
 check 0 "$(status)" passes
-check "1 of 2 properties proved" "$(head -n 1 "$tmp/run/out")" count
+check "1 of 2 properties proved" "$(grep -m1 'properties proved' "$tmp/run/out")" count
 check '## Rattle proofs|1 of 2 properties proved|- `b` (assumed)|- unproved module `m`|- `a` (proved)' \
   "$(grep . "$tmp/run/summary" | paste -sd'|')" summary
 outputs() { paste -sd' ' "$tmp/run/output"; }
@@ -271,6 +271,21 @@ hostile=$'\x1b[31m</pre> [x](y) ``` & done\x1b[0m\r'
 check 1 "$(status BROKEN=1 "SAYS=$hostile")" log-in-summary-fails
 check '&lt;/pre&gt; [x](y) ``` &amp; done' "$(grep -F '[x]' "$tmp/run/summary")" log-escaped
 check 1 "$(grep -cx '</pre>' "$tmp/run/summary")" log-closed-once
+long=$(printf '%2001s' '' | tr ' ' x)
+wide="$(printf '%990s' '' | tr ' ' x)é&<é"
+check 1 "$(status BROKEN=1 "SAYS=$long"$'\n'"$wide")" long-log-fails
+check 1 "$(grep -cx '(long line left out)' "$tmp/run/summary")" long-line-left-out
+check 0 "$(grep -c 'xxxx$' "$tmp/run/summary")" long-line-not-cut
+check 1 "$(grep -cxF "${wide%é&<é}é&amp;&lt;é" "$tmp/run/summary")" wide-line-whole
+guard() { sed -n 's/^::stop-commands:://p' "$tmp/run/out"; }
+guarded() { awk -v t="$(guard)" '$0 == "::stop-commands::" t {on=1} $0 == "::" t "::" {on=0} on && /^::error::x/ {n++} /^::error::x/ {all++} END {print n+0 "/" all+0 "/" on+0}' "$tmp/run/out"; }
+check 1 "$(status BROKEN=1 "SAYS=::error::x")" commands-in-log-fail
+check 1/1/0 "$(guarded)" commands-off-in-failed-log
+first=$(guard)
+check 32 "${#first}" command-token
+check 0 "$(status)" commands-back-after-success
+check 1 "$(grep -cx "::$(guard)::" "$tmp/run/out")" commands-back-after-success-line
+check no "$([ "$(guard)" = "$first" ] && echo yes || echo no)" command-token-fresh
 while IFS='|' read -r said why; do
   check 1 "$(status BROKEN=1 "SAYS=$said")" "cut-off exit $why"
   check "" "$(outputs)" "cut-off no label $why"
