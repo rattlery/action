@@ -29,8 +29,13 @@ if [ "\$1" = toolchain ]; then
   exit 0
 fi
 if [ "\$2" = --help ]; then
-  echo "Usage: rtly claims [--json] [dir]"
+  echo "Usage: rtly claims [--json] \${REPORTS:+[--report] }[dir]"
   exit 0
+fi
+echo "\$*" >>"$tmp/claims.log"
+if [[ " \$* " == *" --report "* ]] && [ -z "\${NOREPORT:-}" ]; then
+  mkdir -p "$tmp/proj/.rtly/report"
+  echo "# The proof report" >"$tmp/proj/.rtly/report/report.md"
 fi
 cp "$tmp/proj/MODULE.bazel" "$tmp/seen.bazel"
 echo "\${USE_BAZEL_VERSION:-}" >"$tmp/version"
@@ -234,6 +239,27 @@ check 1 "$(grep -cx shutdown "$tmp/bazel.log")" other-commands-untouched
 : >"$tmp/bazel.log"
 check 0 "$(status CACHE=false)" cache-off
 check 0 "$(grep -c -- --disk_cache "$tmp/bazel.log")" cache-off-flags
+
+reported() { grep -cx '# The proof report' "$tmp/run/summary" || true; }
+rm -f "$tmp/claims.log"
+check 0 "$(status)" old-rtly-passes
+check 0 "$(grep -c -- --report "$tmp/claims.log")" old-rtly-no-flag
+check 0 "$(reported)" old-rtly-no-report
+rm -f "$tmp/claims.log"
+check 0 "$(status REPORTS=1)" report-passes
+check "claims --json --report $tmp/proj/pkg" "$(cat "$tmp/claims.log")" report-command
+check 1 "$(reported)" report-in-summary
+check 1 "$(status REPORTS=1 BROKEN=1)" report-build-fails
+check 1 "$(reported)" report-after-failure
+check 1 "$(status REPORTS=1 BROKEN=1 SAYS='rtly: there is no rattle_library')" no-library-fails
+check 1 "$(grep -c '^\*\*Nothing was checked:' "$tmp/run/summary")" no-library-said
+check 0 "$(grep -c 'proof failed' "$tmp/run/summary")" no-library-not-a-failed-proof
+check 1 "$(status REPORTS=1 BROKEN=1 SAYS='rtly: there is no rattle_library //a:b')" missing-library-fails
+check 1 "$(grep -c 'proof failed' "$tmp/run/summary")" missing-library-is-a-failure
+rm -rf "$tmp/proj/.rtly"
+check 0 "$(status REPORTS=1 NOREPORT=1)" no-report-passes
+check 0 "$(reported)" no-report-none
+check 1 "$(grep -c '::warning::rtly claims wrote no proof report' "$tmp/run/out")" no-report-warns
 
 check 0 "$(status MIN_PROVED=1)" min-met
 check 1 "$(status MIN_PROVED=2)" min-missed
