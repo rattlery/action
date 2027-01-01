@@ -102,6 +102,10 @@ runs:
             ;;
         esac
         os=$(uname -s | tr '[:upper:]' '[:lower:]')
+        case "$os" in
+          linux | darwin) ;;
+          *) echo "::error::This action needs a Linux runner, such as ubuntu-latest." >&2; exit 1 ;;
+        esac
         case "$(uname -m)" in
           x86_64) arch=amd64 ;;
           aarch64 | arm64) arch=arm64 ;;
@@ -110,8 +114,9 @@ runs:
         file="rtly_${os}_${arch}.tar.gz"
         work="$RUNNER_TEMP/rtly-download"
         mkdir -p "$work" "$RTLY_INSTALL"
-        curl -fsSL --proto '=https' --tlsv1.2 -o "$work/checksums.txt" "$url/checksums.txt"
-        curl -fsSL --proto '=https' --tlsv1.2 -o "$work/$file" "$url/$file"
+        get=(curl -fsSL --retry 3 --proto '=https' --tlsv1.2 -o)
+        "${get[@]}" "$work/checksums.txt" "$url/checksums.txt"
+        "${get[@]}" "$work/$file" "$url/$file"
         gh attestation verify "$work/checksums.txt" --repo rattlery/rtly \
           --signer-workflow rattlery/rtly/.github/workflows/release.yml ${source[@]+"${source[@]}"}
         (cd "$work" && grep -F " $file" checksums.txt | sha256sum --check --strict -)
