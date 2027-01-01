@@ -32,7 +32,7 @@ If the proof check runs out of disk or memory, or a download fails, the pull req
 
 The new packages build in a job that can only read. A second job, which runs none of their code, opens the pull request. The proof result comes from the first job. Run the workflow on the default branch only.
 
-- With `fail_on_weaker = true` in `rtly.toml`, a run that would weaken a contract fails and opens or updates no pull request. It keeps failing each week until you take the new versions on your own machine with `rtly update --latest` and commit them.
+- With `fail_on_weaker = true` in `rtly.toml`, a run that would weaken a contract fails and opens or updates no pull request. Each weekly run fails the same way until a newer release no longer weakens it, or you run `rtly update --latest` on your own machine and commit the result.
 - A branch with your own commit on it is left alone.
 - A pull request you close is not opened again for the same versions.
 - Your pull request workflows wait until someone with write access selects "Approve workflows to run".

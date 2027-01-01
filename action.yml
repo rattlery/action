@@ -119,7 +119,7 @@ runs:
         file="rtly_${os}_${arch}.tar.gz"
         work="$RUNNER_TEMP/rtly-download"
         mkdir -p "$work" "$RTLY_INSTALL"
-        get=(curl -fsSL --retry 3 --proto '=https' --tlsv1.2 -o)
+        get=(curl -fsSL --retry 3 --retry-all-errors --proto '=https' --tlsv1.2 -o)
         "${get[@]}" "$work/checksums.txt" "$url/checksums.txt"
         "${get[@]}" "$work/$file" "$url/$file"
         gh attestation verify "$work/checksums.txt" --repo rattlery/rtly \
