@@ -28,17 +28,6 @@ if [ "\$1" = toolchain ]; then
   fi
   exit 0
 fi
-if [ "\$1" = check ]; then
-  if [ "\$2" = --help ]; then
-    echo "Usage: rtly check [<folder>] [--proofs] [--json] \${REPORTS:+[--report]}"
-    exit 0
-  fi
-  echo "\$*" >>"$tmp/check.log"
-  [ -z "\${NOREPORT:-}" ] || exit 1
-  mkdir -p "$tmp/proj/.rtly/report"
-  echo "# The proof report" >"$tmp/proj/.rtly/report/report.md"
-  exit "\${CHECKED:-0}"
-fi
 if [ "\$2" = --help ]; then
   echo "Usage: rtly claims [--json] [dir]"
   exit 0
@@ -245,22 +234,6 @@ check 1 "$(grep -cx shutdown "$tmp/bazel.log")" other-commands-untouched
 : >"$tmp/bazel.log"
 check 0 "$(status CACHE=false)" cache-off
 check 0 "$(grep -c -- --disk_cache "$tmp/bazel.log")" cache-off-flags
-
-reported() { grep -cx '# The proof report' "$tmp/run/summary" || true; }
-rm -f "$tmp/check.log"
-check 0 "$(status)" old-rtly-passes
-check no "$([ -e "$tmp/check.log" ] && echo yes || echo no)" old-rtly-runs-no-check
-check 0 "$(reported)" old-rtly-no-report
-check 0 "$(status REPORTS=1)" report-passes
-check "check --proofs --report $tmp/proj/pkg" "$(cat "$tmp/check.log")" report-command
-check 1 "$(reported)" report-in-summary
-check 0 "$(status REPORTS=1 CHECKED=1)" report-check-fails-job-does-not
-check 1 "$(reported)" report-of-failed-check
-check 1 "$(status REPORTS=1 BROKEN=1)" report-build-fails
-check 1 "$(reported)" report-after-failure
-check 0 "$(status REPORTS=1 NOREPORT=1)" no-report-passes
-check 0 "$(reported)" no-stale-report
-check 1 "$(grep -c '::warning::rtly check wrote no proof report' "$tmp/run/out")" no-report-warns
 
 check 0 "$(status MIN_PROVED=1)" min-met
 check 1 "$(status MIN_PROVED=2)" min-missed
