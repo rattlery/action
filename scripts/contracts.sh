@@ -3,6 +3,7 @@ set -euo pipefail
 here=$(dirname "${BASH_SOURCE[0]}")
 . "$here/package.sh"
 . "$here/diff.sh"
+. "$here/mute.sh"
 report=$RUNNER_TEMP/contracts.md
 work=$RUNNER_TEMP/contracts
 rm -rf "$report" "$work"
@@ -31,7 +32,7 @@ own() {
   else
     echo '{"properties":[]}' >"$work/run/claims.json"
   fi
-  if ! out=$(gated "$pkg" --claims "$work/run/claims.json" "$RUNNER_TEMP/claims.json"); then
+  if ! out=$(muted gated "$pkg" --claims "$work/run/claims.json" "$RUNNER_TEMP/claims.json"); then
     echo "Your own contracts were not compared: \`rtly diff --claims\` needs rtly 0.14 or newer, see the log of this step."
     return
   fi
@@ -46,7 +47,7 @@ own() {
 dependencies() {
   local pkg=$1 base=$2 before after name new old out changes text=
   [ -d "$base" ] || return 0
-  if ! before=$(locked "$base") || ! after=$(locked "$pkg"); then
+  if ! before=$(muted locked "$base") || ! after=$(muted locked "$pkg"); then
     echo "Dependency updates were not compared: rtly.lock could not be read."
     return
   fi
@@ -54,7 +55,7 @@ dependencies() {
     old=$(awk -v n="$name" '$1 == n { print $2 }' <<<"$before")
     [ -n "$old" ] && [ "$old" != "$new" ] || continue
     safe "$name" "$old" "$new" || continue
-    if out=$(gated "$pkg" "$name" "$old" "$new") &&
+    if out=$(muted gated "$pkg" "$name" "$old" "$new") &&
       changes=$(render --argjson new false <<<"$out"); then
       [ -z "$changes" ] || text+="$name $old to $new"$'\n'"$changes"$'\n'
     else

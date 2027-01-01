@@ -93,8 +93,14 @@ mv "$tmp/proj/.devcontainer/rtly" "$tmp/proj/pkg/.devcontainer/"
 run
 check 1 "$(says 'not one in a folder below it')" below-the-module
 check 0 "$(says 'says why')" below-no-log-claim
-run RC=4
+run RC=4 "SAYS=::error::from the package"
 check 4 $rc keeps-code
+token=$(sed -n 's/^::stop-commands:://p' "$tmp/out")
+check "stop package resume own" "$(awk -v t="$token" '
+  $0 == "::stop-commands::" t { print "stop" }
+  $0 == "::error::from the package" { print "package" }
+  $0 == "::" t "::" { print "resume" }
+  /^::error::rtly test stopped/ { print "own" }' "$tmp/out" | paste -sd' ')" commands-off-around-test
 check 1 "$(says 'exit code 4')" says-code
 
 uncached=$(awk '
