@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@39d8b29c5ab4f343a8a4f46b0abbf3098095cd71 # v0.10.0
+      - uses: rattlery/action@b71e0b16e61c4781481e80cbc30384a0357dee67 # v0.10.2
         with:
           toolchain: true
       - run: bazel test //...

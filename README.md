@@ -17,6 +17,8 @@
 
 [rtly](https://github.com/rattlery/rtly) is the package manager for [Rattle](https://github.com/anthropics/rattle), like pip, uv or cargo, and [Rattlery](https://rattlery.dev) is its registry. This action installs rtly, then proves your package or publishes it from an x86-64 Linux runner.
 
+rtly downloads its Rattle compiler only after a yes, and in CI there's nobody to ask. Using this action is that yes: it sets `RTLY_DOWNLOAD_COMPILER=1` for the rest of the job, unless you've set the variable yourself. In a job without the action, set `env: {RTLY_DOWNLOAD_COMPILER: 1}` or run `rtly toolchain install` first.
+
 ## Prove pull requests
 
 It works on forks too. The job summary lists every property and whether it is proved. Pin a tag, or a full commit SHA. With rtly 0.19 and later, a folder without `MODULE.bazel` has no proof claims, so any `min-proved` above 0 fails there.
@@ -29,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@v0.10.0
+      - uses: rattlery/action@v0.10.2
         with: {prove: true}
 ```
 
@@ -47,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rattlery/action@39d8b29c5ab4f343a8a4f46b0abbf3098095cd71 # v0.10.0
+      - uses: rattlery/action@b71e0b16e61c4781481e80cbc30384a0357dee67 # v0.10.2
         with: {free-disk: true}
       - run: rtly toolchain install && echo "$HOME/.rattle/bin" >> "$GITHUB_PATH"
       - run: rtly publish --yes

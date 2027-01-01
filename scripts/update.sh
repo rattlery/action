@@ -52,15 +52,25 @@ contracts() {
   done <<<"$1"
 }
 
+gated() {
+  local text="No pull request was opened or updated. fail_on_weaker in rtly.toml is on, and with the new versions a contract got weaker, lost its proof or could not be compared. The lines that start with Weaker in this step's log say which. To take the new versions anyway, run rtly update --latest on your machine and commit the change."
+  echo "::error::$text"
+  printf '## Pull request not opened\n\n%s\n' "$text" >>"$GITHUB_STEP_SUMMARY"
+}
+
 change() {
-  local before after list name
+  local before after list name rc=0
   rm -rf "$work"
   if [ ! -f "$pkg/rtly.lock" ]; then
     echo "::warning::No rtly.lock in ${PACKAGE_PATH:-.}: set path to the folder that holds it."
     return
   fi
   before=$(locked "$pkg")
-  (cd "$pkg" && rtly update --latest)
+  (cd "$pkg" && rtly update --latest) || rc=$?
+  if [ "$rc" -eq 8 ]; then
+    gated
+  fi
+  [ "$rc" -eq 0 ] || exit "$rc"
   after=$(locked "$pkg")
   list=$(versions "$before" "$after")
   if [ -z "$list" ]; then

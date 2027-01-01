@@ -63,6 +63,9 @@ inputs:
       so the package page can link to it. Needs rtly 0.20.0 or newer.
     default: ""
 outputs:
+  rtly-version:
+    description: The version of the installed rtly, such as 0.24.0.
+    value: ${{ steps.install.outputs.rtly-version }}
   update-artifact:
     description: With update, the id of the artifact that holds the change, empty when no version changed.
     value: ${{ steps.store.outputs.artifact-id }}
@@ -82,9 +85,11 @@ runs:
   using: composite
   steps:
     - name: Install rtly
+      id: install
       shell: bash
       env:
-        RTLY_VERSION: ${{ inputs.version }}
+        # A caller that passes an empty version gets the default.
+        RTLY_VERSION: ${{ inputs.version || 'v0.24.0' }}
         RTLY_INSTALL: ${{ runner.temp }}/rtly-bin
         GH_TOKEN: ${{ github.token }}
       # GITHUB_PATH gets the fixed runner temp dir and GITHUB_ENV a constant, no input reaches either.
@@ -102,6 +107,10 @@ runs:
             ;;
         esac
         os=$(uname -s | tr '[:upper:]' '[:lower:]')
+        case "$os" in
+          linux | darwin) ;;
+          *) echo "::error::This action needs a Linux runner, such as ubuntu-latest." >&2; exit 1 ;;
+        esac
         case "$(uname -m)" in
           x86_64) arch=amd64 ;;
           aarch64 | arm64) arch=arm64 ;;
@@ -110,13 +119,16 @@ runs:
         file="rtly_${os}_${arch}.tar.gz"
         work="$RUNNER_TEMP/rtly-download"
         mkdir -p "$work" "$RTLY_INSTALL"
-        curl -fsSL --proto '=https' --tlsv1.2 -o "$work/checksums.txt" "$url/checksums.txt"
-        curl -fsSL --proto '=https' --tlsv1.2 -o "$work/$file" "$url/$file"
+        get=(curl -fsSL --retry 3 --retry-all-errors --proto '=https' --tlsv1.2 -o)
+        "${get[@]}" "$work/checksums.txt" "$url/checksums.txt"
+        "${get[@]}" "$work/$file" "$url/$file"
         gh attestation verify "$work/checksums.txt" --repo rattlery/rtly \
           --signer-workflow rattlery/rtly/.github/workflows/release.yml ${source[@]+"${source[@]}"}
         (cd "$work" && grep -F " $file" checksums.txt | sha256sum --check --strict -)
         tar -xzf "$work/$file" -C "$RTLY_INSTALL" rtly
         echo "$RTLY_INSTALL" >> "$GITHUB_PATH"
+        installed=$("$RTLY_INSTALL/rtly" version)
+        echo "rtly-version=${installed#rtly }" >> "$GITHUB_OUTPUT"
         # rtly 0.24 downloads its compiler in CI only when allowed, and using this action allows it.
         [ -n "${RTLY_DOWNLOAD_COMPILER+set}" ] || echo RTLY_DOWNLOAD_COMPILER=1 >> "$GITHUB_ENV"
     - name: Install the toolchain
