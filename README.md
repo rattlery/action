@@ -17,6 +17,8 @@
 
 [rtly](https://github.com/rattlery/rtly) is the package manager for [Rattle](https://github.com/anthropics/rattle), like pip, uv or cargo, and [Rattlery](https://rattlery.dev) is its registry. This action installs rtly, then proves your package or publishes it from an x86-64 Linux runner.
 
+The `rtly-version` output is the version it installed.
+
 rtly downloads its Rattle compiler only after a yes, and in CI there's nobody to ask. Using this action is that yes: it sets `RTLY_DOWNLOAD_COMPILER=1` for the rest of the job, unless you've set the variable yourself. In a job without the action, set `env: {RTLY_DOWNLOAD_COMPILER: 1}` or run `rtly toolchain install` first.
 
 ## Prove pull requests
@@ -32,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - uses: rattlery/action@b71e0b16e61c4781481e80cbc30384a0357dee67 # v0.10.2
+      - uses: rattlery/action@420594c195ec0554fd863d02d08b05bda5af9c86 # v0.11.0
         with: {prove: true}
 ```
 
@@ -51,7 +53,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - uses: rattlery/action@b71e0b16e61c4781481e80cbc30384a0357dee67 # v0.10.2
+      - uses: rattlery/action@420594c195ec0554fd863d02d08b05bda5af9c86 # v0.11.0
         with: {free-disk: true}
       - name: Check the tag against rattlery.json
         if: github.ref_type == 'tag'
