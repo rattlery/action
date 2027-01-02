@@ -7,7 +7,7 @@ branding:
 inputs:
   version:
     description: rtly version to install, with or without the leading v, or latest.
-    default: v0.24.0
+    default: v0.25.0
   publish:
     description: Run rtly publish after installing. Needs id-token write permission.
     default: "false"
@@ -89,7 +89,7 @@ runs:
       shell: bash
       env:
         # A caller that passes an empty version gets the default.
-        RTLY_VERSION: ${{ inputs.version || 'v0.24.0' }}
+        RTLY_VERSION: ${{ inputs.version || 'v0.25.0' }}
         RTLY_INSTALL: ${{ runner.temp }}/rtly-bin
         GH_TOKEN: ${{ github.token }}
       # GITHUB_PATH gets the fixed runner temp dir and GITHUB_ENV a constant, no input reaches either.
