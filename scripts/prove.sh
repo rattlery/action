@@ -3,6 +3,7 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/badges.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/cutoff.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/cached.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/mute.sh"
 output=${GITHUB_OUTPUT:-/dev/null}
 
 min=${MIN_PROVED:-0}
@@ -49,19 +50,72 @@ cached_bazel
 
 # rtly before 0.11 has no --json here and prints JSON without it.
 json=
-if [[ $(rtly claims --help 2>/dev/null || true) == *--json* ]]; then
+report=
+help=$(rtly claims --help 2>/dev/null || true)
+if [[ $help == *--json* ]]; then
   json=--json
 fi
+if [[ $help == *--report* ]]; then
+  report=--report
+fi
 
-if ! rtly claims ${json:+"$json"} "$dir" 2>&1 >"$RUNNER_TEMP/claims.json" | tee "$RUNNER_TEMP/claims.err" >&2; then
+proof_report() {
+  [ -n "$report" ] || return 0
+  local at=$dir out=${GITHUB_STEP_SUMMARY:-/dev/null}
+  if [ -f "$root/MODULE.bazel" ]; then
+    at=$root
+  else
+    while [ ! -f "$at/antt-project.json" ] && [ ! -f "$at/rattlery.json" ] && [ "$at" != "$(dirname "$at")" ]; do
+      at=$(dirname "$at")
+    done
+  fi
+  at=$at/.rtly/report/report.md
+  if [ ! -f "$at" ]; then
+    echo "::warning::rtly claims wrote no proof report, see the log of this step."
+    return 0
+  fi
+  # GitHub drops a job summary over 1 MiB.
+  {
+    echo
+    head -c 500000 "$at"
+    [ "$(wc -c <"$at")" -le 500000 ] || printf '\n\nThe report is cut here.\n'
+  } >>"$out"
+}
+
+# A cut line can split a secret, which GitHub then no longer masks, so a long one is left out whole.
+# The log holds package text, so the summary shows it escaped inside <pre>, never as Markdown.
+last_lines() {
+  local lines
+  lines=$(LC_ALL=C sed $'s/\x1b\\[[0-9;]*m//g' "$RUNNER_TEMP/claims.err" | LC_ALL=C tr -d '\000-\010\013-\037\177' |
+    tail -n 20 | LC_ALL=C awk 'length > 2000 { $0 = "(long line left out)" } 1' | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+  [ -n "$lines" ] || return 0
+  printf '\nThe last lines of the log:\n\n<pre>\n%s\n</pre>\n' "$lines"
+}
+
+claims() {
+  rtly claims ${json:+"$json"} ${report:+"$report"} "$dir" 2>&1 >"$RUNNER_TEMP/claims.json" | tee "$RUNNER_TEMP/claims.err" >&2
+}
+failed=
+muted claims || failed=1
+
+if [ -n "$failed" ]; then
   why=$(cut_off "$RUNNER_TEMP/claims.err")
   if [ -n "$why" ]; then
     text="**The proofs were not checked:** $(reason "$why"). This says nothing about the proofs."
     echo "::warning::The proofs were not checked: $(reason "$why")."
     printf '## Rattle proofs\n\n%s The log of this step says more.\n' "$text" >>"$GITHUB_STEP_SUMMARY"
+  elif grep -q 'there is no rattle_library' "$RUNNER_TEMP/claims.err" &&
+    ! grep -q 'there is no rattle_library //' "$RUNNER_TEMP/claims.err"; then
+    echo "label=proofs: none" >>"$output"
+    printf '## Rattle proofs\n\n**Nothing was checked:** rtly found no rattle_library to claim. The log of this step says more.\n' >>"$GITHUB_STEP_SUMMARY"
+    proof_report
   else
     echo "label=proofs: failed" >>"$output"
-    printf '## Rattle proofs\n\nThe build or a proof failed. The log of this step says where.\n' >>"$GITHUB_STEP_SUMMARY"
+    {
+      printf '## Rattle proofs\n\nThe build or a proof failed. The log of this step says where.\n'
+      last_lines
+    } >>"$GITHUB_STEP_SUMMARY"
+    proof_report
   fi
   exit 1
 fi
@@ -81,6 +135,7 @@ echo "$line"
     badges "$name"
   fi
 } >>"$GITHUB_STEP_SUMMARY"
+proof_report
 
 label=partial
 if [ "$total" -eq 0 ]; then

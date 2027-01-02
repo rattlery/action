@@ -29,8 +29,13 @@ if [ "\$1" = toolchain ]; then
   exit 0
 fi
 if [ "\$2" = --help ]; then
-  echo "Usage: rtly claims [--json] [dir]"
+  echo "Usage: rtly claims [--json] \${REPORTS:+[--report] }[dir]"
   exit 0
+fi
+echo "\$*" >>"$tmp/claims.log"
+if [[ " \$* " == *" --report "* ]] && [ -z "\${NOREPORT:-}" ]; then
+  mkdir -p "$tmp/proj/.rtly/report"
+  echo "# The proof report" >"$tmp/proj/.rtly/report/report.md"
 fi
 cp "$tmp/proj/MODULE.bazel" "$tmp/seen.bazel"
 echo "\${USE_BAZEL_VERSION:-}" >"$tmp/version"
@@ -216,7 +221,7 @@ check "::warning::free-disk must be auto, true or false, so auto is used: yes" "
   room-unknown-value-warns
 
 check 0 "$(status)" passes
-check "1 of 2 properties proved" "$(head -n 1 "$tmp/run/out")" count
+check "1 of 2 properties proved" "$(grep -m1 'properties proved' "$tmp/run/out")" count
 check '## Rattle proofs|1 of 2 properties proved|- `b` (assumed)|- unproved module `m`|- `a` (proved)' \
   "$(grep . "$tmp/run/summary" | paste -sd'|')" summary
 outputs() { paste -sd' ' "$tmp/run/output"; }
@@ -235,12 +240,52 @@ check 1 "$(grep -cx shutdown "$tmp/bazel.log")" other-commands-untouched
 check 0 "$(status CACHE=false)" cache-off
 check 0 "$(grep -c -- --disk_cache "$tmp/bazel.log")" cache-off-flags
 
+reported() { grep -cx '# The proof report' "$tmp/run/summary" || true; }
+rm -f "$tmp/claims.log"
+check 0 "$(status)" old-rtly-passes
+check 0 "$(grep -c -- --report "$tmp/claims.log")" old-rtly-no-flag
+check 0 "$(reported)" old-rtly-no-report
+rm -f "$tmp/claims.log"
+check 0 "$(status REPORTS=1)" report-passes
+check "claims --json --report $tmp/proj/pkg" "$(cat "$tmp/claims.log")" report-command
+check 1 "$(reported)" report-in-summary
+check 1 "$(status REPORTS=1 BROKEN=1)" report-build-fails
+check 1 "$(reported)" report-after-failure
+check 1 "$(status REPORTS=1 BROKEN=1 SAYS='rtly: there is no rattle_library')" no-library-fails
+check 1 "$(grep -c '^\*\*Nothing was checked:' "$tmp/run/summary")" no-library-said
+check 0 "$(grep -c 'proof failed' "$tmp/run/summary")" no-library-not-a-failed-proof
+check 1 "$(status REPORTS=1 BROKEN=1 SAYS='rtly: there is no rattle_library //a:b')" missing-library-fails
+check 1 "$(grep -c 'proof failed' "$tmp/run/summary")" missing-library-is-a-failure
+rm -rf "$tmp/proj/.rtly"
+check 0 "$(status REPORTS=1 NOREPORT=1)" no-report-passes
+check 0 "$(reported)" no-report-none
+check 1 "$(grep -c '::warning::rtly claims wrote no proof report' "$tmp/run/out")" no-report-warns
+
 check 0 "$(status MIN_PROVED=1)" min-met
 check 1 "$(status MIN_PROVED=2)" min-missed
 check 1 "$(status MIN_PROVED=two)" min-invalid
 check 1 "$(status BROKEN=1)" build-fails
 check 1 "$(grep -c 'proof failed' "$tmp/run/summary")" failure-summary
 check "label=proofs: failed" "$(status BROKEN=1 >/dev/null; outputs)" outputs-failed
+hostile=$'\x1b[31m</pre> [x](y) ``` & done\x1b[0m\r'
+check 1 "$(status BROKEN=1 "SAYS=$hostile")" log-in-summary-fails
+check '&lt;/pre&gt; [x](y) ``` &amp; done' "$(grep -F '[x]' "$tmp/run/summary")" log-escaped
+check 1 "$(grep -cx '</pre>' "$tmp/run/summary")" log-closed-once
+long=$(printf '%2001s' '' | tr ' ' x)
+wide="$(printf '%990s' '' | tr ' ' x)é&<é"
+check 1 "$(status BROKEN=1 "SAYS=$long"$'\n'"$wide")" long-log-fails
+check 1 "$(grep -cx '(long line left out)' "$tmp/run/summary")" long-line-left-out
+check 0 "$(grep -c 'xxxx$' "$tmp/run/summary")" long-line-not-cut
+check 1 "$(grep -cxF "${wide%é&<é}é&amp;&lt;é" "$tmp/run/summary")" wide-line-whole
+guard() { sed -n 's/^::stop-commands:://p' "$tmp/run/out"; }
+guarded() { awk -v t="$(guard)" '$0 == "::stop-commands::" t {on=1} $0 == "::" t "::" {on=0} on && /^::error::x/ {n++} /^::error::x/ {all++} END {print n+0 "/" all+0 "/" on+0}' "$tmp/run/out"; }
+check 1 "$(status BROKEN=1 "SAYS=::error::x")" commands-in-log-fail
+check 1/1/0 "$(guarded)" commands-off-in-failed-log
+first=$(guard)
+check 32 "${#first}" command-token
+check 0 "$(status)" commands-back-after-success
+check 1 "$(grep -cx "::$(guard)::" "$tmp/run/out")" commands-back-after-success-line
+check no "$([ "$(guard)" = "$first" ] && echo yes || echo no)" command-token-fresh
 while IFS='|' read -r said why; do
   check 1 "$(status BROKEN=1 "SAYS=$said")" "cut-off exit $why"
   check "" "$(outputs)" "cut-off no label $why"
